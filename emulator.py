@@ -1,7 +1,7 @@
 """Discover, connect, and capture BlueStacks 5 and LDPlayer 9 instances."""
 
 import ctypes as ct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import random
 import re
@@ -65,7 +65,8 @@ _AD_ACTIVITY_HINTS = (
 _CONF_LINE_RE = re.compile(r'^\s*([A-Za-z0-9_.-]+)\s*=\s*"?(.*?)"?\s*$')
 _INSTANCE_KEY_RE = re.compile(r"^bst\.instance\.([A-Za-z0-9_]+)\.(.+)$")
 _INSTANCE_SUFFIX_RE = re.compile(r"^(.+?)(?:_(\d+))?$")
-_CMDLINE_INSTANCE_RE = re.compile(r'--instance(?:\s+|=)(?:"([^"]+)"|([A-Za-z0-9_]+))', re.IGNORECASE)
+_CMDLINE_INSTANCE_RE = re.compile(r'(?<![\w])-{1,2}instance(?:\s+|=)(?:"([^"]+)"|([A-Za-z0-9_]+))', re.IGNORECASE)
+_TITLE_SUFFIX_RE = re.compile(r"(\d+)$")
 _TCP_SERIAL_RE = re.compile(r"^(?:127\.0\.0\.1|localhost|\d{1,3}(?:\.\d{1,3}){3}):(\d+)$", re.IGNORECASE)
 
 
@@ -152,16 +153,28 @@ def parse_bluestacks_conf(path: Path, running_keys=()) -> list[BlueStacksInstanc
     installed = [item.strip() for item in installed_raw.split(",") if item.strip()]
     installed_set = set(installed)
     live_keys = set(running_keys)
+
+    def _has_instance_fields(fields: dict) -> bool:
+        return any(f in fields for f in ("adb_port", "status.adb_port", "display_name"))
+
+    # Recognize every instance the conf describes: bst.installed_images when
+    # present (plus any stale entries it may lack), any instance that carries
+    # its own ADB port or display name, and anything currently running — a
+    # second instance must show up even when installed_images was never
+    # updated for it.
     if installed_set:
-        candidate_keys = [k for k in raw_fields if k in installed_set or k in live_keys]
-        for k in installed:
-            if k not in candidate_keys:
-                candidate_keys.append(k)
+        candidate_keys = [
+            k for k, fields in raw_fields.items()
+            if k in installed_set or k in live_keys or _has_instance_fields(fields)
+        ]
     else:
         candidate_keys = [
             k for k, fields in raw_fields.items()
-            if any(f in fields for f in ("adb_port", "status.adb_port", "display_name"))
+            if _has_instance_fields(fields)
         ]
+    for k in (*installed, *live_keys):
+        if k not in candidate_keys:
+            candidate_keys.append(k)
 
     family_order: dict[str, int] = {}
     for item in (*installed, *candidate_keys):
@@ -829,6 +842,63 @@ def _find_viewport_hwnd(user32, top_hwnd: int) -> tuple[int, tuple[int, int]]:
     return int(top_hwnd), (w, h)
 
 
+def _assign_instance_keys(
+    windows: list[RunningWindow],
+    instances: list[BlueStacksInstance],
+) -> list[RunningWindow]:
+    """Tie running windows to conf instances when the cmdline flag is missing.
+
+    The second (or later) instance is often launched without ``--instance``
+    on the command line — especially from 32-bit Python where the PEB cmdline
+    cannot be read — so its window only identifies itself by title. Match
+    titles (display name or key), then a trailing number in the title against
+    the instance suffix, and finally pair a single leftover window with the
+    only unclaimed instance.
+    """
+    if not windows or not instances:
+        return list(windows)
+    claimed = {w.instance_key for w in windows if w.instance_key}
+    by_title: dict[str, str] = {}
+    for inst in instances:
+        by_title.setdefault(inst.display_name.strip().lower(), inst.key)
+        by_title.setdefault(inst.key.lower(), inst.key)
+    result = list(windows)
+    unmatched: list[int] = []
+    for i, win in enumerate(result):
+        key = win.instance_key
+        if key is None and win.title:
+            guess = by_title.get(win.title.strip().lower())
+            if guess is not None and guess not in claimed:
+                key = guess
+        if key is not None:
+            claimed.add(key)
+            if key != win.instance_key:
+                result[i] = replace(win, instance_key=key)
+        else:
+            unmatched.append(i)
+    for i in list(unmatched):
+        win = result[i]
+        m = _TITLE_SUFFIX_RE.search(win.title.strip()) if win.title else None
+        if m is None:
+            continue
+        num = int(m.group(1))
+        cands = [
+            inst for inst in instances
+            if inst.key not in claimed
+            and (inst.suffix == num or (num == 0 and inst.suffix is None))
+        ]
+        if len(cands) == 1:
+            claimed.add(cands[0].key)
+            result[i] = replace(win, instance_key=cands[0].key)
+            unmatched.remove(i)
+    if len(unmatched) == 1:
+        free = [inst.key for inst in instances if inst.key not in claimed]
+        if len(free) == 1:
+            i = unmatched[0]
+            result[i] = replace(result[i], instance_key=free[0])
+    return result
+
+
 def list_bluestacks_windows(instances: list[BlueStacksInstance] = ()) -> list[RunningWindow]:
     if sys.platform != "win32":
         return []
@@ -908,19 +978,7 @@ def list_bluestacks_windows(instances: list[BlueStacksInstance] = ()) -> list[Ru
     for candidates in per_pid.values():
         candidates.sort(key=lambda item: item[0], reverse=True)
         windows.append(candidates[0][1])
-    if len(windows) == 1 and len(instances) == 1 and windows[0].instance_key is None:
-        w = windows[0]
-        windows[0] = RunningWindow(
-            pid=w.pid,
-            root_hwnd=w.root_hwnd,
-            viewport_hwnd=w.viewport_hwnd,
-            title=w.title,
-            viewport_size=w.viewport_size,
-            instance_key=instances[0].key,
-            exe_path=w.exe_path,
-            minimized=w.minimized,
-        )
-    return windows
+    return _assign_instance_keys(windows, instances)
 
 
 def ldplayer_window_handle(console: Path, index: int) -> int:
