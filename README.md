@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps1
 
 Shortcut dùng `.venv\Scripts\pythonw.exe` nên giao diện mở ra mà **không có cửa sổ console nào**; nhấp đúp shortcut là chạy, đóng shortcut cũng không ảnh hưởng tiến trình. Nếu chưa tạo `.venv` thì script tự dùng `pythonw.exe` trên PATH (cần đã cài `requirements.txt` cho bản Python đó). Lỗi khởi động (nếu có) được ghi vào [logs/gui.log](logs/gui.log) thay vì cửa sổ console. Muốn ghim vào thanh tác vụ: nhấp phải shortcut → **Pin to taskbar**.
 
-Giao diện cho phép làm mới/chọn instance, **mở BlueStacks 5 trực tiếp** (gọi `HD-Player.exe --instance <mã>`), chọn chế độ Wave/Replay/Skip, chạy hoặc dừng AutoGC và xem nhật ký trực tiếp. Trong thẻ **CAST SKILL TÙY CHỈNH**, chọn **Tùy chỉnh theo ô**, tích những ô muốn cast và nhập số lượt tối đa cho từng ô (`∞` nếu không giới hạn); bỏ tích ô nào thì ô đó không cast. Chọn **Tự động (như cũ)** để giữ nguyên cách cast mặc định. Danh sách nằm ở cột bên trái có thể cuộn xuống để xem đủ các ô. Nếu BlueStacks không tự được tìm thấy, dùng nút **Chọn** để chỉ định `HD-Player.exe`; danh sách instance có thể nhập tay bằng mã như `Pie64` hoặc `Pie64_1`.
+Giao diện cho phép làm mới/chọn instance, **mở BlueStacks 5 trực tiếp** (gọi `HD-Player.exe --instance <mã>`), chọn chế độ Wave/Replay/Skip, chạy hoặc dừng AutoGC và xem nhật ký trực tiếp. Trong thẻ **CAST SKILL TÙY CHỈNH**, chọn **Tùy chỉnh theo ô**, tích những ô muốn cast và nhập số lượt tối đa cho từng ô (`∞` nếu không giới hạn); bỏ tích ô nào thì ô đó không cast. Chọn **Tự động (như cũ)** để giữ nguyên cách cast mặc định. Danh sách nằm ở cột bên trái có thể cuộn xuống để xem đủ các ô. Nếu BlueStacks không tự được tìm thấy, dùng nút **Chọn** để chỉ định `HD-Player.exe`; danh sách instance có thể nhập tay bằng mã như `Pie64` hoặc `Pie64_1`. Danh sách tự nhận diện **instance thứ hai trở đi** (kể cả khi tiến trình không mang cờ `--instance` trên dòng lệnh) nhờ ghép tiêu đề cửa sổ với tên hiển thị trong `bluestacks.conf`, nên trạng thái *đang mở / đã tắt* và cửa sổ cần chụp luôn đúng cho từng instance.
 
 Mặc định giao diện chạy ở chế độ **xem trước**, không gửi thao tác chạm. Chỉ bật **Gửi thao tác chạm thật** khi đã mở Grow Castle và muốn AutoGC điều khiển game; giao diện sẽ hỏi xác nhận trước khi bắt đầu.
 
@@ -63,7 +63,7 @@ Tool **tự động dò đường dẫn cài đặt BlueStacks 5** (`HD-Adb.exe`
 .\.venv\Scripts\python.exe autoplay.py --list
 ```
 
-Lệnh `--list` hiển thị đường dẫn `HD-Adb.exe`, `bluestacks.conf`, cùng danh sách từng instance (`--index`, `--instance`, tiêu đề cửa sổ, cổng `127.0.0.1:<port>` và trạng thái cửa sổ).
+Lệnh `--list` hiển thị đường dẫn `HD-Adb.exe`, `bluestacks.conf`, cùng danh sách từng instance (`--index`, `--instance`, tiêu đề cửa sổ, cổng `127.0.0.1:<port>` và trạng thái cửa sổ). Instance thứ hai trở đi được nhận diện cả khi `bst.installed_images` chưa cập nhật hay tiến trình không truyền `--instance`: tool ghép cửa sổ đang mở theo tên hiển thị, số đuôi tiêu đề và ghép bù cửa sổ lẻ còn lại.
 
 ### Khi chỉ mở 1 cửa sổ BlueStacks 5
 

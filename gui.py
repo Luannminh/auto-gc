@@ -231,9 +231,10 @@ class AutoGCGui:
         try:
             conf = emulator.find_bluestacks_conf()
             adb = emulator.find_bluestacks_adb(conf_path=conf)
-            windows = emulator.list_bluestacks_windows()
-            keys = [window.instance_key for window in windows if window.instance_key]
+            windows_prelim = emulator.list_bluestacks_windows()
+            keys = [window.instance_key for window in windows_prelim if window.instance_key]
             instances = emulator.parse_bluestacks_conf(conf, running_keys=keys) if conf else []
+            windows = emulator.list_bluestacks_windows(instances) if instances else windows_prelim
             status_by_key = {window.instance_key: window for window in windows if window.instance_key}
             rows = []
             for inst in instances:
