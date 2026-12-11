@@ -364,7 +364,16 @@ class AutoGCGui:
                 raise FileNotFoundError("Thiếu AutoGC-worker.exe. Hãy giải nén toàn bộ thư mục AutoGC.")
             command = [str(worker)]
         else:
-            command = [sys.executable, "-u", str(ROOT / "autoplay.py")]
+            executable = sys.executable
+            name = Path(executable).name
+            if name.lower().startswith("pythonw"):
+                # Shortcut launches run the GUI under pythonw.exe (no console);
+                # switch the worker to the console interpreter so its log output
+                # reaches the GUI through the pipe (CREATE_NO_WINDOW hides it).
+                console_python = Path(executable).with_name("python" + name[7:])
+                if console_python.is_file():
+                    executable = str(console_python)
+            command = [executable, "-u", str(ROOT / "autoplay.py")]
         command += ["--instance", key, "--mode", self.mode.get(), "--seconds", str(seconds)]
         if self.tap_enabled.get():
             command.append("--tap")
@@ -464,7 +473,24 @@ class AutoGCGui:
         self.root.destroy()
 
 
+def _redirect_stdio_to_log():
+    """Keep shortcut (pythonw.exe) launches debuggable without a terminal."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    try:
+        log_dir = ROOT / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        stream = open(log_dir / "gui.log", "a", encoding="utf-8", errors="replace", buffering=1)
+    except OSError:
+        return
+    if sys.stdout is None:
+        sys.stdout = stream
+    if sys.stderr is None:
+        sys.stderr = stream
+
+
 def main():
+    _redirect_stdio_to_log()
     if sys.platform != "win32":
         print("Giao diện AutoGC và điều khiển BlueStacks được thiết kế để chạy trên Windows.", file=sys.stderr)
     if sys.platform == "win32":

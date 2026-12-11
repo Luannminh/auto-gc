@@ -27,6 +27,16 @@ Mở PowerShell tại thư mục dự án và chạy:
 .\.venv\Scripts\python.exe gui.py
 ```
 
+### Shortcut trên Desktop, không cần mở terminal
+
+Để không phải mở PowerShell mỗi lần, chạy **một lần** lệnh sau để tạo shortcut `AutoGC.lnk` trên Desktop (hoặc nhấp đúp [`scripts/create-shortcut.bat`](scripts/create-shortcut.bat)):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps1
+```
+
+Shortcut dùng `.venv\Scripts\pythonw.exe` nên giao diện mở ra mà **không có cửa sổ console nào**; nhấp đúp shortcut là chạy, đóng shortcut cũng không ảnh hưởng tiến trình. Nếu chưa tạo `.venv` thì script tự dùng `pythonw.exe` trên PATH (cần đã cài `requirements.txt` cho bản Python đó). Lỗi khởi động (nếu có) được ghi vào [logs/gui.log](logs/gui.log) thay vì cửa sổ console. Muốn ghim vào thanh tác vụ: nhấp phải shortcut → **Pin to taskbar**.
+
 Giao diện cho phép làm mới/chọn instance, **mở BlueStacks 5 trực tiếp** (gọi `HD-Player.exe --instance <mã>`), chọn chế độ Wave/Replay/Skip, chạy hoặc dừng AutoGC và xem nhật ký trực tiếp. Trong thẻ **CAST SKILL TÙY CHỈNH**, chọn **Tùy chỉnh theo ô**, tích những ô muốn cast và nhập số lượt tối đa cho từng ô (`∞` nếu không giới hạn); bỏ tích ô nào thì ô đó không cast. Chọn **Tự động (như cũ)** để giữ nguyên cách cast mặc định. Danh sách nằm ở cột bên trái có thể cuộn xuống để xem đủ các ô. Nếu BlueStacks không tự được tìm thấy, dùng nút **Chọn** để chỉ định `HD-Player.exe`; danh sách instance có thể nhập tay bằng mã như `Pie64` hoặc `Pie64_1`.
 
 Mặc định giao diện chạy ở chế độ **xem trước**, không gửi thao tác chạm. Chỉ bật **Gửi thao tác chạm thật** khi đã mở Grow Castle và muốn AutoGC điều khiển game; giao diện sẽ hỏi xác nhận trước khi bắt đầu.
