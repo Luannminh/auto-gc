@@ -16,11 +16,15 @@ class Value:
 
 
 class PackagingTests(unittest.TestCase):
-    def command(self, root, frozen, cast_mode='auto', cast_slot_vars=None):
+    def command(self, root, frozen, cast_mode='auto', cast_slot_vars=None, executable=None):
         tree = ast.parse((Path(__file__).parents[1] / 'gui.py').read_text(encoding='utf-8'))
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'AutoGCGui')
         method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == '_build_autoplay_command')
-        namespace = {'ROOT': root, 'sys': SimpleNamespace(executable=sys.executable, frozen=frozen)}
+        namespace = {
+            'ROOT': root,
+            'Path': Path,
+            'sys': SimpleNamespace(executable=executable or sys.executable, frozen=frozen),
+        }
         exec(compile(ast.Module(body=[method], type_ignores=[]), 'gui.py', 'exec'), namespace)
         controller = SimpleNamespace(
             seconds=Value('0'), upgrade_gems=Value('50'), mode=Value('replay'),
@@ -35,6 +39,25 @@ class PackagingTests(unittest.TestCase):
         command = self.command(Path('.'), False)
         self.assertEqual(command[:3], [sys.executable, '-u', 'autoplay.py'])
         self.assertNotIn('--tap', command)
+
+    def test_pythonw_gui_uses_console_python_for_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pythonw = root / 'pythonw.exe'
+            pythonw.touch()
+            (root / 'python.exe').touch()
+            command = self.command(root, False, executable=str(pythonw))
+            self.assertEqual(command[:2], [str(root / 'python.exe'), '-u'])
+            self.assertEqual(command[2], str(root / 'autoplay.py'))
+
+    def test_pythonw_gui_without_console_python_stays_pythonw(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pythonw = root / 'pythonw.exe'
+            pythonw.touch()
+            command = self.command(root, False, executable=str(pythonw))
+            self.assertEqual(command[:2], [str(pythonw), '-u'])
+            self.assertEqual(command[2], str(root / 'autoplay.py'))
 
     def test_frozen_uses_sibling_worker(self):
         with tempfile.TemporaryDirectory() as directory:
