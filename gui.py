@@ -65,27 +65,74 @@ class AutoGCGui:
         style.theme_use("clam")
         # Soft-focus liquid-glass palette: warm frosted panes, pearl surfaces,
         # and vivid violet/aqua controls inspired by the supplied reference.
-        style.configure("TFrame", background="#d8d4d5")
-        style.configure("Card.TFrame", background="#f2eff0", relief="solid", borderwidth=1)
-        style.configure("TLabel", background="#d8d4d5", foreground="#24212b", font=("Segoe UI", 10))
-        style.configure("Muted.TLabel", background="#f2eff0", foreground="#77717e", font=("Segoe UI", 9))
-        style.configure("Title.TLabel", background="#d8d4d5", font=("Segoe UI", 25, "bold"), foreground="#24212b")
-        style.configure("Section.TLabel", background="#f2eff0", font=("Segoe UI", 12, "bold"), foreground="#292333")
+        style.configure("TFrame", background="#eee9e9")
+        style.configure("Panel.TFrame", background="#eee9e9")
+        style.configure("Card.TFrame", background="#f7f4f5", relief="solid", borderwidth=1)
+        style.configure("TLabel", background="#eee9e9", foreground="#24212b", font=("Segoe UI", 10))
+        style.configure("Muted.TLabel", background="#f7f4f5", foreground="#77717e", font=("Segoe UI", 9))
+        style.configure("Title.TLabel", background="#eee9e9", font=("Segoe UI", 25, "bold"), foreground="#24212b")
+        style.configure("Section.TLabel", background="#f7f4f5", font=("Segoe UI", 12, "bold"), foreground="#292333")
         style.configure("TButton", font=("Segoe UI", 10, "bold"), padding=(12, 8), background="#e5e0e9", foreground="#393044", borderwidth=0)
         style.map("TButton", background=[("active", "#eee9f3"), ("disabled", "#ddd9df")])
-        style.configure("Accent.TButton", background="#7555e8", foreground="white")
-        style.map("Accent.TButton", background=[("active", "#896ff0")])
+        style.configure("Accent.TButton", background="#7555e8", foreground="white", borderwidth=1, relief="raised")
+        style.map("Accent.TButton", background=[("active", "#896ff0"), ("pressed", "#6244d2")])
+        style.configure("Mint.TButton", background="#45d4b0", foreground="#123d42", borderwidth=1, relief="raised")
+        style.map("Mint.TButton", background=[("active", "#6be2c5"), ("pressed", "#32bd9e")])
         style.configure("Stop.TButton", background="#e4e0e6", foreground="#a44758")
         style.map("Stop.TButton", background=[("active", "#f2e5ea")])
-        style.configure("TCheckbutton", background="#f2eff0", foreground="#3f3947", font=("Segoe UI", 9))
-        style.map("TCheckbutton", background=[("active", "#f2eff0")])
-        style.configure("TRadiobutton", background="#f2eff0", foreground="#3f3947", font=("Segoe UI", 9))
+        style.configure("TCheckbutton", background="#f7f4f5", foreground="#3f3947", font=("Segoe UI", 9))
+        style.map("TCheckbutton", background=[("active", "#f7f4f5")])
+        style.configure("TRadiobutton", background="#f7f4f5", foreground="#3f3947", font=("Segoe UI", 9))
         style.configure("TCombobox", padding=7, fieldbackground="#fbf9fa", background="#fbf9fa", foreground="#302b38", arrowcolor="#7555e8")
         style.configure("TEntry", padding=7, fieldbackground="#fbf9fa", foreground="#302b38")
 
+    @staticmethod
+    def _blend_color(start: str, end: str, amount: float) -> str:
+        """Interpolate two hex colors for lightweight Canvas gradients."""
+        a = tuple(int(start[i:i + 2], 16) for i in (1, 3, 5))
+        b = tuple(int(end[i:i + 2], 16) for i in (1, 3, 5))
+        return "#" + "".join(f"{round(x + (y - x) * amount):02x}" for x, y in zip(a, b))
+
+    def _paint_backdrop(self, _event=None):
+        if not hasattr(self, "backdrop"):
+            return
+        canvas = self.backdrop
+        width, height = max(canvas.winfo_width(), 2), max(canvas.winfo_height(), 2)
+        canvas.delete("ambient")
+        # Warm daylight fading into a cool slate tint, plus broad pastel halos.
+        strips = min(width, 180)
+        for i in range(strips):
+            x0, x1 = i * width / strips, (i + 1) * width / strips + 1
+            color = self._blend_color("#f6eee8", "#cfd9e3", i / max(strips - 1, 1))
+            canvas.create_rectangle(x0, 0, x1, height, fill=color, outline=color, tags="ambient")
+        for cx, cy, radius, tint in (
+            (width * .84, height * .72, min(width, height) * .34, "#55dfce"),
+            (width * .20, height * .12, min(width, height) * .29, "#b79afa"),
+            (width * .54, height * .93, min(width, height) * .25, "#f3b8ca"),
+        ):
+            for ring in range(18, 0, -1):
+                scale = ring / 18
+                r = radius * scale
+                color = self._blend_color("#e5e0e0", tint, (1 - scale) * .30)
+                canvas.create_oval(cx-r, cy-r, cx+r, cy+r, fill=color, outline="", tags="ambient")
+        # Soft shadow and fine highlight framing the main glass panel.
+        canvas.create_rectangle(24, 30, width-20, height-20, fill="#b8b5bb", outline="", tags="ambient")
+        canvas.create_rectangle(20, 22, width-26, height-28, fill="#eee9e9", outline="#ffffff", width=2, tags="ambient")
+        canvas.tag_lower("ambient")
+        if hasattr(self, "shell_window"):
+            canvas.coords(self.shell_window, 32, 34)
+            canvas.itemconfigure(self.shell_window, width=max(1, width-64), height=max(1, height-68))
+
     def _build(self):
-        shell = ttk.Frame(self.root)
-        shell.pack(fill="both", expand=True, padx=24, pady=18)
+        # Tk has no CSS backdrop-filter; recreate the material with a softly
+        # lit canvas backdrop, diffuse colored glows, and a raised pearl panel.
+        self.backdrop = tk.Canvas(self.root, highlightthickness=0, bd=0)
+        self.backdrop.pack(fill="both", expand=True)
+        self.backdrop.bind("<Configure>", self._paint_backdrop)
+        shell = ttk.Frame(self.backdrop, style="Panel.TFrame")
+        self.shell_window = self.backdrop.create_window(28, 28, window=shell, anchor="nw", tags="panel")
+        self._paint_backdrop()
+        shell.pack_propagate(False)
         top = ttk.Frame(shell)
         top.pack(fill="x", pady=(0, 16))
         title_area = ttk.Frame(top)
@@ -135,7 +182,7 @@ class AutoGCGui:
         path_row.pack(fill="x", pady=(0, 10))
         ttk.Entry(path_row, textvariable=self.player_path, width=28).pack(side="left", fill="x", expand=True)
         ttk.Button(path_row, text="Chọn", command=self._browse_player).pack(side="left", padx=(6, 0))
-        ttk.Button(emu_card, text="MỞ BLUESTACKS", style="Accent.TButton", command=self.open_bluestacks).pack(fill="x", pady=(0, 10))
+        ttk.Button(emu_card, text="MỞ BLUESTACKS", style="Mint.TButton", command=self.open_bluestacks).pack(fill="x", pady=(0, 10))
 
         run_card = self._card(left, "CẤU HÌNH AUTO")
         run_card.pack(fill="x", pady=(0, 12))
