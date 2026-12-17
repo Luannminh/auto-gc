@@ -28,12 +28,14 @@ class AutoGCGui:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("AutoGC · Grow Castle Assistant")
-        self.root.geometry("1000x760")
-        self.root.minsize(850, 650)
-        self.root.configure(bg="#0b1120")
+        self.root.geometry("1100x800")
+        self.root.minsize(900, 680)
+        self.root.configure(bg="#123d70")
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.instances: dict[str, str] = {}
-        self.bot_process: subprocess.Popen | None = None
+        self.bot_process: subprocess.Popen | None = None  # kept for legacy single-process status
+        self.bot_processes: dict[str, subprocess.Popen] = {}
+        self.instance_labels: list[str] = []
         self.conf_path: Path | None = None
         self.adb_path: Path | None = None
 
@@ -61,20 +63,21 @@ class AutoGCGui:
     def _style(self):
         style = ttk.Style()
         style.theme_use("clam")
-        style.configure("TFrame", background="#0b1120")
-        style.configure("Card.TFrame", background="#111b2e")
-        style.configure("TLabel", background="#0b1120", foreground="#e5edf8", font=("Segoe UI", 10))
-        style.configure("Muted.TLabel", foreground="#92a4bd", font=("Segoe UI", 9))
-        style.configure("Title.TLabel", font=("Segoe UI", 23, "bold"), foreground="#f4f7fb")
-        style.configure("Section.TLabel", background="#111b2e", font=("Segoe UI", 12, "bold"), foreground="#f4f7fb")
-        style.configure("TButton", font=("Segoe UI", 10, "bold"), padding=(12, 8), background="#233550", foreground="#eff6ff")
-        style.map("TButton", background=[("active", "#31496b"), ("disabled", "#283244")])
-        style.configure("Accent.TButton", background="#4f8cff", foreground="white")
-        style.map("Accent.TButton", background=[("active", "#6aa0ff")])
-        style.configure("Stop.TButton", background="#9a3847", foreground="white")
-        style.map("Stop.TButton", background=[("active", "#bb4556")])
-        style.configure("TCheckbutton", background="#111b2e", foreground="#dbe6f5", font=("Segoe UI", 9))
-        style.map("TCheckbutton", background=[("active", "#111b2e")])
+        # Coastal sky palette inspired by the supplied lighthouse illustration.
+        style.configure("TFrame", background="#123d70")
+        style.configure("Card.TFrame", background="#e4f5f7")
+        style.configure("TLabel", background="#123d70", foreground="#f2fbff", font=("Segoe UI", 10))
+        style.configure("Muted.TLabel", background="#e4f5f7", foreground="#42657a", font=("Segoe UI", 9))
+        style.configure("Title.TLabel", background="#123d70", font=("Segoe UI", 25, "bold"), foreground="#fffdf3")
+        style.configure("Section.TLabel", background="#e4f5f7", font=("Segoe UI", 12, "bold"), foreground="#164a73")
+        style.configure("TButton", font=("Segoe UI", 10, "bold"), padding=(12, 8), background="#b9e5ed", foreground="#164a73")
+        style.map("TButton", background=[("active", "#d1f1f3"), ("disabled", "#a8c5d0")])
+        style.configure("Accent.TButton", background="#e19a63", foreground="#fffdf3")
+        style.map("Accent.TButton", background=[("active", "#efb47c")])
+        style.configure("Stop.TButton", background="#b9544b", foreground="white")
+        style.map("Stop.TButton", background=[("active", "#d76a58")])
+        style.configure("TCheckbutton", background="#e4f5f7", foreground="#164a73", font=("Segoe UI", 9))
+        style.map("TCheckbutton", background=[("active", "#e4f5f7")])
         style.configure("TCombobox", padding=6)
         style.configure("TEntry", padding=6)
 
@@ -87,7 +90,7 @@ class AutoGCGui:
         title_area.pack(side="left", fill="x", expand=True)
         ttk.Label(title_area, text="AutoGC", style="Title.TLabel").pack(anchor="w")
         ttk.Label(title_area, text="Bảng điều khiển Grow Castle · BlueStacks 5", style="Muted.TLabel").pack(anchor="w", pady=(2, 0))
-        self.status = tk.Label(top, text="●  Sẵn sàng", bg="#0b1120", fg="#64dca1", font=("Segoe UI", 10, "bold"))
+        self.status = tk.Label(top, text="●  Sẵn sàng", bg="#123d70", fg="#64dca1", font=("Segoe UI", 10, "bold"))
         self.status.pack(side="right", padx=6)
 
         tap_bar = ttk.Frame(shell, style="Card.TFrame", padding=(12, 8))
@@ -99,7 +102,7 @@ class AutoGCGui:
         body.pack(fill="both", expand=True)
         sidebar = ttk.Frame(body)
         sidebar.pack(side="left", fill="y", padx=(0, 14))
-        settings_canvas = tk.Canvas(sidebar, width=390, bg="#0b1120", highlightthickness=0)
+        settings_canvas = tk.Canvas(sidebar, width=390, bg="#123d70", highlightthickness=0)
         settings_scroll = ttk.Scrollbar(sidebar, orient="vertical", command=settings_canvas.yview)
         settings_canvas.configure(yscrollcommand=settings_scroll.set)
         settings_scroll.pack(side="right", fill="y")
@@ -119,6 +122,10 @@ class AutoGCGui:
         self.instance_box = ttk.Combobox(row, textvariable=self.instance_choice, width=28)
         self.instance_box.pack(side="left", fill="x", expand=True)
         ttk.Button(row, text="↻", width=3, command=self.refresh_instances).pack(side="left", padx=(6, 0))
+        ttk.Label(emu_card, text="Điều khiển độc lập từng instance", style="Muted.TLabel").pack(anchor="w", pady=(8, 4))
+        self.instance_rows = ttk.Frame(emu_card, style="Card.TFrame")
+        self.instance_rows.pack(fill="x")
+        self.instance_controls = {}
         self.instance_hint = ttk.Label(emu_card, text="Đang tìm BlueStacks...", style="Muted.TLabel", wraplength=310)
         self.instance_hint.pack(anchor="w", pady=(6, 10))
         ttk.Label(emu_card, text="Đường dẫn HD-Player.exe (nếu cần)", style="Muted.TLabel").pack(anchor="w", pady=(0, 5))
@@ -178,7 +185,7 @@ class AutoGCGui:
         ttk.Checkbutton(option_card, text="Bật tự giải CAPTCHA", variable=self.captcha_enabled).pack(anchor="w", pady=(10, 4))
         ttk.Checkbutton(option_card, text="Tự xem quảng cáo nhận vàng", variable=self.ads_enabled).pack(anchor="w", pady=4)
         ttk.Checkbutton(option_card, text="Humanize thao tác", variable=self.humanize_enabled).pack(anchor="w", pady=4)
-        warning = tk.Label(option_card, text="Mặc định chỉ xem trước. Bật chạm thật sẽ điều khiển game.", bg="#111b2e", fg="#f5c36a", font=("Segoe UI", 8), wraplength=300, justify="left")
+        warning = tk.Label(option_card, text="Mặc định chỉ xem trước. Bật chạm thật sẽ điều khiển game.", bg="#e4f5f7", fg="#f5c36a", font=("Segoe UI", 8), wraplength=300, justify="left")
         warning.pack(anchor="w", pady=(0, 10))
 
         logs_card = self._card(right, "NHẬT KÝ HOẠT ĐỘNG")
@@ -189,7 +196,7 @@ class AutoGCGui:
         ttk.Button(log_header, text="Xóa", command=self._clear_log).pack(side="right")
         logbox = ttk.Frame(logs_card, style="Card.TFrame")
         logbox.pack(fill="both", expand=True, pady=(0, 10))
-        self.log = tk.Text(logbox, bg="#080e19", fg="#c7d5e8", insertbackground="#ffffff", relief="flat", wrap="word", font=("Consolas", 9), padx=12, pady=10, state="disabled")
+        self.log = tk.Text(logbox, bg="#f5fcfa", fg="#164a73", insertbackground="#ffffff", relief="flat", wrap="word", font=("Consolas", 9), padx=12, pady=10, state="disabled")
         scroll = ttk.Scrollbar(logbox, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(side="left", fill="both", expand=True)
@@ -259,7 +266,8 @@ class AutoGCGui:
                 elif event == "log":
                     self._append_log(str(payload))
                 elif event == "bot_exit":
-                    self._bot_finished(payload)
+                    key, code = payload
+                    self._bot_finished(key, code)
         except queue.Empty:
             pass
         self.root.after(120, self._drain_events)
@@ -270,7 +278,25 @@ class AutoGCGui:
         previous = self.instance_choice.get()
         self.instances = {label: key for label, key, _, _ in rows}
         labels = list(self.instances)
+        self.instance_labels = labels
         self.instance_box.configure(values=labels)
+        for child in self.instance_rows.winfo_children():
+            child.destroy()
+        self.instance_controls.clear()
+        for label in labels:
+            key = self.instances[label]
+            row = ttk.Frame(self.instance_rows, style="Card.TFrame")
+            row.pack(fill="x", pady=2)
+            ttk.Label(row, text=label, style="Muted.TLabel", wraplength=210).pack(side="left", fill="x", expand=True)
+            start = ttk.Button(row, text="▶ Chạy", command=lambda instance=key: self.start_instance(instance))
+            start.pack(side="left", padx=(4, 2))
+            stop = ttk.Button(row, text="■ Dừng", command=lambda instance=key: self.stop_instance(instance), state="disabled")
+            stop.pack(side="left", padx=(2, 0))
+            self.instance_controls[key] = (start, stop)
+            process = self.bot_processes.get(key)
+            if process is not None and process.poll() is None:
+                start.configure(state="disabled")
+                stop.configure(state="normal")
         if previous in labels:
             self.instance_choice.set(previous)
         elif labels:
@@ -347,7 +373,7 @@ class AutoGCGui:
             messagebox.showerror("Không mở được BlueStacks", str(exc), parent=self.root)
             self._append_log(f"LỖI mở BlueStacks: {exc}")
 
-    def _build_autoplay_command(self):
+    def _build_autoplay_command(self, key=None):
         seconds_text = self.seconds.get().strip()
         try:
             seconds = float(seconds_text)
@@ -356,7 +382,7 @@ class AutoGCGui:
             raise ValueError("Thời gian và ngưỡng kim cương phải là số hợp lệ.") from exc
         if seconds < 0 or gems < 1:
             raise ValueError("Thời gian phải >= 0 và ngưỡng kim cương phải >= 1.")
-        key = self._selected_key()
+        key = key or self._selected_key()
         if not key:
             raise ValueError("Chưa có instance BlueStacks. Hãy làm mới danh sách hoặc nhập mã instance.")
         if getattr(sys, "frozen", False):
@@ -414,46 +440,81 @@ class AutoGCGui:
         return command
 
     def start_bot(self):
-        if self.bot_process and self.bot_process.poll() is None:
+        # The main action remains a shortcut for the currently selected instance.
+        key = self._selected_key()
+        if not key:
+            messagebox.showerror("Kiểm tra cấu hình", "Chọn instance BlueStacks.", parent=self.root)
+            return
+        self.start_instance(key)
+
+    def start_instance(self, key):
+        existing = self.bot_processes.get(key)
+        if existing is not None and existing.poll() is None:
+            self._append_log(f"[{key}] Đã chạy; hãy dùng nút Dừng riêng.")
             return
         try:
-            command = self._build_autoplay_command()
+            command = self._build_autoplay_command(key)
         except Exception as exc:
             messagebox.showerror("Kiểm tra cấu hình", str(exc), parent=self.root)
             return
-        mode = "CHẠM THẬT" if self.tap_enabled.get() else "XEM TRƯỚC (không bấm)"
-        if self.tap_enabled.get() and not messagebox.askyesno("Xác nhận điều khiển game", "AutoGC sẽ gửi thao tác chạm thật vào game. Bạn đã mở Grow Castle và muốn tiếp tục?", parent=self.root):
+        if self.tap_enabled.get() and not messagebox.askyesno("Xác nhận điều khiển game", f"AutoGC sẽ gửi thao tác chạm thật vào instance {key}. Bạn đã mở Grow Castle trên instance này?", parent=self.root):
             return
-        self._append_log(f"Khởi chạy ({mode}): {' '.join(command)}")
+        mode = "CHẠM THẬT" if self.tap_enabled.get() else "XEM TRƯỚC (không bấm)"
+        self._append_log(f"[{key}] Khởi chạy ({mode}): {' '.join(command)}")
         try:
-            self.bot_process = subprocess.Popen(command, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1, env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            process = subprocess.Popen(command, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1, env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except Exception as exc:
             messagebox.showerror("Không khởi chạy được AutoGC", str(exc), parent=self.root)
             return
-        self.start_button.configure(state="disabled")
+        self.bot_processes[key] = process
+        self.bot_process = process
+        if key in self.instance_controls:
+            self.instance_controls[key][0].configure(state="disabled")
+            self.instance_controls[key][1].configure(state="normal")
         self.stop_button.configure(state="normal")
-        self.status.configure(text="●  AutoGC đang chạy", fg="#64dca1")
-        threading.Thread(target=self._read_bot_output, args=(self.bot_process,), daemon=True).start()
+        threading.Thread(target=self._read_bot_output, args=(process, key), daemon=True).start()
+        self._update_running_status()
 
-    def _read_bot_output(self, process):
+    def _read_bot_output(self, process, key):
         if process.stdout:
             for line in process.stdout:
-                self.events.put(("log", line.rstrip()))
+                self.events.put(("log", f"[{key}] {line.rstrip()}"))
         code = process.wait()
-        self.events.put(("bot_exit", code))
+        self.events.put(("bot_exit", (key, code)))
 
-    def stop_bot(self):
-        process = self.bot_process
+    def stop_instance(self, key):
+        process = self.bot_processes.get(key)
         if process and process.poll() is None:
             process.terminate()
-            self._append_log("Đã gửi yêu cầu dừng AutoGC.")
+            self._append_log(f"[{key}] Đã gửi yêu cầu dừng AutoGC.")
+        else:
+            self._append_log(f"[{key}] Không chạy.")
 
-    def _bot_finished(self, code):
+    def stop_bot(self):
+        # Legacy global stop button stops all active sessions.
+        for key, process in list(self.bot_processes.items()):
+            if process.poll() is None:
+                process.terminate()
+                self._append_log(f"[{key}] Đã gửi yêu cầu dừng AutoGC.")
+
+    def _bot_finished(self, key, code):
+        self._append_log(f"[{key}] AutoGC kết thúc (mã thoát {code}).")
+        process = self.bot_processes.get(key)
+        if process is not None and process.poll() is not None:
+            self.bot_processes.pop(key, None)
+        running = sum(p.poll() is None for p in self.bot_processes.values())
+        controls = self.instance_controls.get(key)
+        if controls:
+            controls[0].configure(state="normal")
+            controls[1].configure(state="disabled")
+        self.bot_process = next((p for p in self.bot_processes.values() if p.poll() is None), None)
+        self._update_running_status()
+
+    def _update_running_status(self):
+        running = sum(p.poll() is None for p in self.bot_processes.values())
         self.start_button.configure(state="normal")
-        self.stop_button.configure(state="disabled")
-        self.status.configure(text="●  AutoGC đã dừng", fg="#92a4bd")
-        self._append_log(f"AutoGC kết thúc (mã thoát {code}).")
-        self.bot_process = None
+        self.stop_button.configure(state="normal" if running else "disabled")
+        self.status.configure(text=f"●  {running} instance đang chạy" if running else "●  Sẵn sàng", fg="#b9f2e8" if running else "#164a73")
 
     def _append_log(self, line):
         self.log.configure(state="normal")
@@ -467,10 +528,12 @@ class AutoGCGui:
         self.log.configure(state="disabled")
 
     def _close(self):
-        if self.bot_process and self.bot_process.poll() is None:
-            if not messagebox.askyesno("Thoát giao diện", "AutoGC vẫn đang chạy. Dừng AutoGC và đóng giao diện?", parent=self.root):
+        running = [p for p in self.bot_processes.values() if p.poll() is None]
+        if running:
+            if not messagebox.askyesno("Thoát giao diện", f"Có {len(running)} AutoGC đang chạy. Dừng tất cả và đóng giao diện?", parent=self.root):
                 return
-            self.bot_process.terminate()
+            for process in running:
+                process.terminate()
         self.root.destroy()
 
 
