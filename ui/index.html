@@ -26,6 +26,8 @@
         </section>
         <section class="glass-card settings-card">
           <div class="section-head"><div><p class="eyebrow">TÙY CHỈNH</p><h2>Cấu hình AutoGC</h2></div><span class="sparkle">✦</span></div>
+          <label class="field-label" for="config-instance">Cấu hình riêng cho instance</label>
+          <select id="config-instance"><option value="">Chọn instance...</option></select>
           <label class="field-label" for="mode">Chế độ chơi</label>
           <select id="mode"><option value="wave">Wave</option><option value="replay">Replay</option><option value="skip">Skip</option><option value="skip10">Skip 10</option><option value="skip20">Skip 20</option><option value="skip30">Skip 30</option></select>
           <label class="field-label" for="seconds">Thời gian chạy <small>(giây · 0 = không giới hạn)</small></label><input id="seconds" type="number" min="0" step="1" value="0">
@@ -45,7 +47,7 @@
         </section>
       </aside>
       <section class="workspace">
-        <div class="welcome-row"><div><p class="eyebrow">TỔNG QUAN</p><h2>Instance của bạn</h2><p class="muted">Điều khiển từng phiên AutoGC độc lập.</p></div><div class="welcome-actions"><button id="run-selected" class="button button-primary">▶ CHẠY AUTOGC</button><button id="stop-all" class="button button-glass">■ DỪNG TẤT CẢ</button></div></div>
+        <div class="welcome-row"><div><p class="eyebrow">TỔNG QUAN</p><h2>Instance của bạn</h2><p class="muted">Mỗi instance có cấu hình wave và điều khiển độc lập.</p></div><div class="welcome-actions"><button id="run-selected" class="button button-primary">▶ CHẠY AUTOGC</button><button id="stop-all" class="button button-glass">■ DỪNG TẤT CẢ</button></div></div>
         <div id="instance-list" class="instance-list"><div class="empty-state"><span class="empty-icon">✦</span><h3>Đang tìm BlueStacks</h3><p>Danh sách instance sẽ xuất hiện tại đây.</p></div></div>
         <section class="glass-card log-card">
           <div class="log-head"><div><p class="eyebrow">LIVE FEED</p><h2>Nhật ký hoạt động</h2></div><div class="log-tools"><span id="log-state" class="live-label"><i></i> LIVE</span><button id="clear-log" class="button button-glass button-small">Xóa log</button></div></div>

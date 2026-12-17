@@ -21,7 +21,7 @@ python -m venv .venv
 
 ## 2. Giao diện desktop AutoGC
 
-Giao diện desktop dùng **pywebview + HTML/CSS/JavaScript** (Edge WebView2 trên Windows); logic tự động hóa vẫn chạy bằng backend Python hiện có. Màn hình Liquid Glass cung cấp danh sách BlueStacks, nút Chạy/Dừng độc lập từng instance, cấu hình AutoGC và nhật ký realtime. `requirements.txt` cài pywebview cùng thư viện backend.
+Giao diện desktop dùng **pywebview + HTML/CSS/JavaScript** (Edge WebView2 trên Windows); logic tự động hóa vẫn chạy bằng backend Python hiện có. Màn hình Liquid Glass cung cấp danh sách BlueStacks, nút Chạy/Dừng độc lập từng instance, cấu hình AutoGC riêng theo instance (gồm chế độ wave/replay/skip) và nhật ký realtime. `requirements.txt` cài pywebview cùng thư viện backend.
 
 Mở PowerShell tại thư mục dự án và chạy:
 

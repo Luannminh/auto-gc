@@ -1,7 +1,8 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
-  const state = { instances: [], running: new Set(), api: null, refreshBusy: false };
+  const state = { instances: [], running: new Set(), api: null, refreshBusy: false, configs: new Map(), currentConfigKey: '' };
   const castSlots = [['archer1','Archer 1'],['archer2','Archer 2'],...Array.from({length:9},(_,i)=>[`skill${i+1}`,`Skill ${i+1}`])];
+  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}]))});
   const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function makeCastGrid() {
@@ -33,6 +34,36 @@
     };
   }
 
+  function saveCurrentConfig() {
+    if (state.currentConfigKey) state.configs.set(state.currentConfigKey, readConfig());
+  }
+
+  function loadConfigFor(key, savePrevious=true) {
+    if (savePrevious) saveCurrentConfig();
+    state.currentConfigKey = key || '';
+    const config = state.configs.get(state.currentConfigKey) || defaultConfig();
+    $('#mode').value = config.mode;
+    $('#seconds').value = config.seconds;
+    $('#tap').checked = !!config.tap;
+    $('#captcha').checked = !!config.captcha;
+    $('#ads').checked = !!config.ads;
+    $('#humanize').checked = !!config.humanize;
+    $('#upgrade').value = config.upgrade;
+    $('#gems').value = config.upgrade_gems;
+    $('#hero-slot').value = config.hero_slot;
+    $('#custom-cast').checked = config.cast_mode === 'custom';
+    for (const [id] of castSlots) {
+      const slot = (config.cast || {})[id] || {enabled:false,count:'∞'};
+      const checkbox = document.querySelector(`[data-cast="${id}"]`);
+      const limit = document.querySelector(`[data-limit="${id}"]`);
+      checkbox.checked = !!slot.enabled;
+      checkbox.disabled = config.cast_mode !== 'custom';
+      limit.value = slot.count || '∞';
+      limit.disabled = config.cast_mode !== 'custom' || !slot.enabled;
+    }
+    if (state.currentConfigKey) state.configs.set(state.currentConfigKey, config);
+  }
+
   function toast(message) {
     const node = $('#toast'); node.textContent = message; node.classList.add('show');
     clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.remove('show'), 2800);
@@ -49,6 +80,10 @@
     const select = $('#target-instance'), previous = select.value;
     select.innerHTML = '<option value="">Chọn instance...</option>' + state.instances.map(i => `<option value="${escapeHTML(i.key)}">${escapeHTML(i.label)}</option>`).join('');
     if (state.instances.some(i => i.key === previous)) select.value = previous;
+    const configSelect = $('#config-instance'), configPrevious = configSelect.value;
+    configSelect.innerHTML = '<option value="">Chọn instance...</option>' + state.instances.map(i => `<option value="${escapeHTML(i.key)}">${escapeHTML(i.label)}</option>`).join('');
+    if (state.instances.some(i => i.key === configPrevious)) configSelect.value = configPrevious;
+    else if (state.instances.some(i => i.key === state.currentConfigKey)) configSelect.value = state.currentConfigKey;
     const list = $('#instance-list');
     if (!state.instances.length) {
       list.innerHTML = `<div class="empty-state"><span class="empty-icon">✦</span><h3>Chưa tìm thấy instance</h3><p>Kiểm tra BlueStacks đã cài đặt và bật ADB, sau đó làm mới.</p></div>`;
@@ -60,7 +95,7 @@
       const label = active ? 'AutoGC đang chạy' : (inst.running ? 'Đang mở' : 'Đã tắt');
       return `<article class="instance-card" data-instance="${escapeHTML(inst.key)}">
         <div class="instance-head"><div><h3 class="instance-name">${escapeHTML(inst.label)}</h3><div class="instance-meta">${inst.port ? `ADB · 127.0.0.1:${escapeHTML(inst.port)}` : 'BlueStacks · ADB'}</div></div><span class="instance-state ${status}">${label}</span></div>
-        <div class="instance-actions"><button class="button button-primary run-instance" data-key="${escapeHTML(inst.key)}" ${active ? 'disabled' : ''}>▶ Chạy</button><button class="button button-glass stop-instance" data-key="${escapeHTML(inst.key)}" ${active ? '' : 'disabled'}>■ Dừng</button><button class="button button-glass open-instance" data-key="${escapeHTML(inst.key)}" title="Mở BlueStacks">↗</button></div>
+        <div class="instance-actions"><button class="button button-primary run-instance" data-key="${escapeHTML(inst.key)}" ${active ? 'disabled' : ''}>▶ Chạy</button><button class="button button-glass stop-instance" data-key="${escapeHTML(inst.key)}" ${active ? '' : 'disabled'}>■ Dừng</button><button class="button button-glass configure-instance" data-key="${escapeHTML(inst.key)}" title="Chỉnh cấu hình riêng">⚙</button><button class="button button-glass open-instance" data-key="${escapeHTML(inst.key)}" title="Mở BlueStacks">↗</button></div>
       </article>`;
     }).join('');
   }
@@ -71,16 +106,25 @@
     try {
       const result = await state.api.scan_instances();
       if (!result.ok) throw new Error(result.error || 'Không quét được instance');
+      saveCurrentConfig();
       state.instances = result.instances || [];
+      state.instances.forEach(instance => { if (!state.configs.has(instance.key)) state.configs.set(instance.key, defaultConfig()); });
+      if (!state.instances.some(instance => instance.key === state.currentConfigKey)) {
+        state.currentConfigKey = state.instances[0]?.key || '';
+      }
       if (result.player_path) $('#player-path').textContent = result.player_path;
-      renderInstances(); $('#connection').innerHTML = `<i></i> ${state.instances.length} instance`; $('#connection').classList.remove('busy');
+      renderInstances();
+      $('#config-instance').value = state.currentConfigKey;
+      loadConfigFor(state.currentConfigKey, false);
+      $('#connection').innerHTML = `<i></i> ${state.instances.length} instance`; $('#connection').classList.remove('busy');
     } catch (error) { $('#connection').innerHTML = '<i></i> Lỗi kết nối'; $('#connection').classList.add('busy'); toast(error.message); }
     finally { state.refreshBusy = false; }
   }
 
   async function runInstance(key) {
     if (!key) { toast('Chọn một instance trước.'); return; }
-    const config = readConfig();
+    saveCurrentConfig();
+    const config = state.configs.get(key) || defaultConfig();
     if (config.tap && !window.confirm(`AutoGC sẽ điều khiển game bằng thao tác chạm thật trên ${key}. Tiếp tục?`)) return;
     if (config.seconds !== '' && (!Number.isFinite(Number(config.seconds)) || Number(config.seconds) < 0)) { toast('Thời gian phải là số từ 0 trở lên.'); return; }
     if (!Number.isInteger(Number(config.upgrade_gems)) || Number(config.upgrade_gems) < 1) { toast('Ngưỡng kim cương phải từ 1 trở lên.'); return; }
@@ -118,13 +162,15 @@
     if (!window.pywebview || !window.pywebview.api) { toast('Không tìm thấy pywebview API.'); return; }
     state.api = window.pywebview.api;
     $('#refresh').addEventListener('click', refreshInstances);
+    $('#config-instance').addEventListener('change', event => loadConfigFor(event.target.value));
     $('#open-player').addEventListener('click', async () => { const result = await state.api.choose_player(); if(result.ok) $('#player-path').textContent = result.path; else if(result.error) toast(result.error); });
     $('#open-bs').addEventListener('click', async () => { const key=$('#target-instance').value; if(!key) return toast('Chọn instance muốn mở.'); const r=await state.api.open_bluestacks(key); if(!r.ok) toast(r.error); });
     $('#run-selected').addEventListener('click', () => runInstance($('#target-instance').value));
     $('#stop-all').addEventListener('click', async () => { const r=await state.api.stop_all(); toast(`Đã gửi yêu cầu dừng ${r.stopped} phiên.`); });
     $('#instance-list').addEventListener('click', event => {
-      const run=event.target.closest('.run-instance'), stop=event.target.closest('.stop-instance'), open=event.target.closest('.open-instance');
+      const run=event.target.closest('.run-instance'), stop=event.target.closest('.stop-instance'), open=event.target.closest('.open-instance'), configure=event.target.closest('.configure-instance');
       if(run) runInstance(run.dataset.key);
+      if(configure) { $('#config-instance').value=configure.dataset.key; loadConfigFor(configure.dataset.key); toast(`Đang chỉnh cấu hình riêng cho ${configure.dataset.key}`); }
       if(stop) stopInstance(stop.dataset.key);
       if(open) state.api.open_bluestacks(open.dataset.key).then(r=>{if(!r.ok)toast(r.error)});
     });
