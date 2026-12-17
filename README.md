@@ -37,7 +37,7 @@ Mở PowerShell tại thư mục dự án và chạy:
 powershell -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps1
 ```
 
-Shortcut dùng `.venv\Scripts\pythonw.exe` nên giao diện mở ra mà **không có cửa sổ console nào**; nhấp đúp shortcut là chạy, đóng shortcut cũng không ảnh hưởng tiến trình. Nếu chưa tạo `.venv` thì script tự dùng `pythonw.exe` trên PATH (cần đã cài `requirements.txt` cho bản Python đó). Lỗi khởi động (nếu có) được ghi vào [logs/gui.log](logs/gui.log) thay vì cửa sổ console. Muốn ghim vào thanh tác vụ: nhấp phải shortcut → **Pin to taskbar**.
+Shortcut ưu tiên `dist\AutoGC\AutoGC.exe` nếu đã đóng gói; nếu chưa thì dùng `.venv\Scripts\pythonw.exe`, mở giao diện mà **không có cửa sổ console**. Nếu shortcut cũ đã pin lên taskbar, hãy bỏ pin, chạy lại `create-shortcut.vbs` để tạo/cập nhật shortcut mới rồi pin lại. Khi chạy source mode, nếu chưa có `.venv` thì script dùng `pythonw.exe` trên PATH (cần cài `requirements.txt` cho Python đó). Lỗi khởi động được ghi vào [logs/gui.log](logs/gui.log).
 
 Giao diện cho phép quét/làm mới danh sách instance, chọn `HD-Player.exe` nếu cần, mở BlueStacks theo instance, cấu hình chế độ Wave/Replay/Skip, nâng cấp, CAPTCHA, quảng cáo và custom cast. Mỗi thẻ instance có nút **Chạy**/**Dừng** riêng; **CHẠY AUTOGC** chạy instance đang chọn, còn **DỪNG TẤT CẢ** dừng các phiên đang chạy. Nhật ký được gắn mã instance và cập nhật trực tiếp. Danh sách instance thứ hai trở đi vẫn được nhận diện qua `bluestacks.conf` và tiêu đề cửa sổ BlueStacks.
 

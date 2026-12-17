@@ -293,6 +293,10 @@ def _redirect_stdio_to_log():
 
 def main():
     _redirect_stdio_to_log()
+    if sys.platform == "win32":
+        import ctypes
+        # Makes source-mode pythonw launches group and pin under AutoGC, not Python.
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AutoGC.Desktop")
     import webview
     api = AutoGCGui()
     ui_dir = ROOT / "ui"
