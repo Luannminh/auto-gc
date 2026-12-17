@@ -161,6 +161,7 @@ class Result:
     final_slot: int | None
     confirmations: int
     reason: str = ""
+    settled: bool = True
 
     @property
     def coordinate(self):
@@ -437,11 +438,12 @@ class Detector:
         return None
 
     def _finish(self, time, reason=""):
+        settled = not reason
         if reason:
             final, support = None, 0
         else:
             final, support, reason = select_final(self.observations, self.initial_slot, time)
-        result = Result(self.observations[0].time, time, self.initial_slot, final, support, reason)
+        result = Result(self.observations[0].time, time, self.initial_slot, final, support, reason, settled=settled)
         self.__init__(self.sample_interval)
         return result
 
