@@ -4,7 +4,6 @@ Dim shell, fso, scriptDir, psScript, command, result
 Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
-repoDir = fso.GetParentFolderName(scriptDir)
 psScript = fso.BuildPath(scriptDir, "create-shortcut.ps1")
 command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File " & Chr(34) & psScript & Chr(34)
 result = shell.Run(command, 0, True)
