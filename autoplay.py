@@ -1415,6 +1415,7 @@ def play(args, target, report, journal):
             flush=True,
         )
 
+    max_captcha_attempts = 7
     captcha_attempts = 0
     last_captcha_attempt = float("-inf")
     last_cast_sent_at = None
@@ -1462,7 +1463,7 @@ def play(args, target, report, journal):
                 or (monotonic() - last_captcha_attempt >= 3.0
                     and vision.captcha_start_visible(original))
             )
-            if ready_for_retry and captcha_attempts < 3:
+            if ready_for_retry and captcha_attempts < max_captcha_attempts:
                 captcha_attempts += 1
                 attempt_started = monotonic()
                 last_captcha_attempt = attempt_started
@@ -1473,12 +1474,12 @@ def play(args, target, report, journal):
                         start_screen=vision.captcha_start_visible,
                     )
                 except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
-                    report(time + monotonic() - attempt_started, f"CAPTCHA attempt {captcha_attempts}/3 stopped: {exc}")
+                    report(time + monotonic() - attempt_started, f"CAPTCHA attempt {captcha_attempts}/{max_captcha_attempts} stopped: {exc}")
                     selected = False
                 last_captcha_attempt = monotonic()
                 if selected:
                     report(time + monotonic() - attempt_started, "CAPTCHA: selection sent; waiting for the game to resume")
-                elif captcha_attempts >= 3:
+                elif captcha_attempts >= max_captcha_attempts:
                     report(time + monotonic() - attempt_started, "CAPTCHA: waiting for manual solution")
         if action:
             if action.keyevent is not None:

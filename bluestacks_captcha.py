@@ -22,6 +22,7 @@ from captcha import (
     BOARD_SIZE,
     CENTER,
     Detector,
+    SLOT_NAMES,
     VIEWPORT,
     board_image,
     format_result,
@@ -121,6 +122,20 @@ def tap_cup(adb, serial, result, captured_board):
     print(f"Sent one tap to {serial} at ({x}, {y}).", flush=True)
 
 
+def select_live_cup(adb, serial, result, board, *, allow_guess, age=0):
+    if result.coordinate is None:
+        if not allow_guess or not result.settled:
+            return False
+    if age > 4:
+        raise RuntimeError("Prediction is stale. Run the detector again.")
+    if result.coordinate is None:
+        slot = _CAPTCHA_RNG.randrange(len(SLOT_NAMES))
+        result = replace(result, final_slot=slot)
+        print(f"CAPTCHA: no confident prediction; trying {SLOT_NAMES[slot]} at random.", flush=True)
+    tap_cup(adb, serial, result, board)
+    return True
+
+
 def verify_start(frame, gem, start_screen):
     if gem is None or np.linalg.norm(gem - CENTER) >= 11 or not start_screen(frame):
         raise RuntimeError("The CAPTCHA Start button or centered diamond could not be verified.")
@@ -217,11 +232,8 @@ def solve_from_adb_recording(adb, serial, start_screen):
                 result = detector.feed_board(time, board)
                 if result is not None:
                     print(f"Round 1: {format_result(result)}", flush=True)
-                    if result.coordinate is None:
-                        return False
-                    tap_cup(adb, serial, result, board)
-                    selected = True
-                    return True
+                    selected = select_live_cup(adb, serial, result, board, allow_guess=True)
+                    return selected
         finally:
             video.close()
         return False
@@ -409,13 +421,11 @@ def solve_from_adb_screencap_stream(adb, serial, start_screen):
             result = detector.feed_board(timestamp, board)
             if result is not None:
                 print(f"Round 1: {format_result(result)}", flush=True)
-                if result.coordinate is None:
-                    return False
-                if monotonic() - start - result.end_time > 4:
-                    raise RuntimeError("Prediction is stale. Run the detector again.")
-                tap_cup(adb, serial, result, board)
-                selected = True
-                return True
+                selected = select_live_cup(
+                    adb, serial, result, board, allow_guess=True,
+                    age=monotonic() - start - result.end_time,
+                )
+                return selected
         return False
     finally:
         stop.set()
@@ -512,12 +522,13 @@ def watch_target(target: EmulatorTarget, duration: float, tap: bool, start_scree
             if result is not None:
                 rounds += 1
                 print(f"Round {rounds}: {format_result(result)}", flush=True)
-                if tap and result.coordinate is not None:
-                    if monotonic() - start - result.end_time > 4:
-                        raise RuntimeError("Prediction is stale. Run the detector again.")
-                    tap_cup(target.adb, target.serial, result, board)
-                    selected = True
-                    return True
+                if tap:
+                    selected = select_live_cup(
+                        target.adb, target.serial, result, board, allow_guess=started,
+                        age=monotonic() - start - result.end_time,
+                    )
+                    if selected:
+                        return True
                 if start_screen is not None:
                     return False
     finally:
