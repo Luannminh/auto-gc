@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AutoGC · Liquid Glass</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-mint"></div><div class="ambient ambient-lilac"></div><div class="ambient ambient-peach"></div>
+  <main class="app-shell glass">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">A</div><div><p class="eyebrow">GROW CASTLE ASSISTANT</p><h1>AutoGC <span>Control Center</span></h1></div></div>
+      <div class="top-actions"><span id="connection" class="status-pill"><i></i> Đang kết nối</span><button id="refresh" class="icon-button" title="Làm mới instance">↻</button><button class="window-dot" aria-label="Cửa sổ"></button></div>
+    </header>
+    <div class="divider"></div>
+    <section class="main-grid">
+      <aside class="sidebar">
+        <section class="glass-card emulator-card">
+          <div class="section-head"><div><p class="eyebrow">THIẾT BỊ</p><h2>BlueStacks instances</h2></div><span class="count-badge" id="instance-count">0</span></div>
+          <label class="field-label" for="target-instance">Mở instance bằng</label>
+          <div class="inline-field"><select id="target-instance"><option value="">Chọn instance...</option></select><button id="open-player" class="icon-button" title="Chọn HD-Player.exe">⌕</button></div>
+          <p class="file-path" id="player-path">Đường dẫn HD-Player.exe tự dò</p>
+          <button id="open-bs" class="button button-mint button-wide">Mở BlueStacks <span>↗</span></button>
+          <div class="subtle-note">Mỗi instance có nút chạy và dừng riêng.</div>
+        </section>
+        <section class="glass-card settings-card">
+          <div class="section-head"><div><p class="eyebrow">TÙY CHỈNH</p><h2>Cấu hình AutoGC</h2></div><span class="sparkle">✦</span></div>
+          <label class="field-label" for="mode">Chế độ chơi</label>
+          <select id="mode"><option value="wave">Wave</option><option value="replay">Replay</option><option value="skip">Skip</option><option value="skip10">Skip 10</option><option value="skip20">Skip 20</option><option value="skip30">Skip 30</option></select>
+          <label class="field-label" for="seconds">Thời gian chạy <small>(giây · 0 = không giới hạn)</small></label><input id="seconds" type="number" min="0" step="1" value="0">
+          <label class="field-label" for="upgrade">Tự động nâng cấp</label><select id="upgrade"><option>Không nâng cấp</option><option>Hero</option><option>Tháp</option></select>
+          <div class="two-fields"><div><label class="field-label" for="gems">Ngưỡng kim cương</label><input id="gems" type="number" min="1" value="50"></div><div><label class="field-label" for="hero-slot">Ô Hero</label><select id="hero-slot"></select></div></div>
+          <div class="switch-list">
+            <label class="switch-row"><span><b>Chạm thật</b><small>Gửi thao tác vào game</small></span><input id="tap" type="checkbox"><i></i></label>
+            <label class="switch-row"><span><b>Tự giải CAPTCHA</b></span><input id="captcha" type="checkbox" checked><i></i></label>
+            <label class="switch-row"><span><b>Tự xem quảng cáo</b></span><input id="ads" type="checkbox" checked><i></i></label>
+            <label class="switch-row"><span><b>Humanize thao tác</b></span><input id="humanize" type="checkbox" checked><i></i></label>
+          </div>
+          <div class="cast-panel">
+            <div class="cast-header"><span>Cast skill tùy chỉnh</span><label class="mini-switch"><input id="custom-cast" type="checkbox"><i></i></label></div>
+            <div id="cast-grid" class="cast-grid"></div>
+            <p class="hint">Bỏ chọn để dùng cách cast tự động mặc định. Giới hạn mỗi trận; nhập ∞ để không giới hạn.</p>
+          </div>
+        </section>
+      </aside>
+      <section class="workspace">
+        <div class="welcome-row"><div><p class="eyebrow">TỔNG QUAN</p><h2>Instance của bạn</h2><p class="muted">Điều khiển từng phiên AutoGC độc lập.</p></div><div class="welcome-actions"><button id="run-selected" class="button button-primary">▶ CHẠY AUTOGC</button><button id="stop-all" class="button button-glass">■ DỪNG TẤT CẢ</button></div></div>
+        <div id="instance-list" class="instance-list"><div class="empty-state"><span class="empty-icon">✦</span><h3>Đang tìm BlueStacks</h3><p>Danh sách instance sẽ xuất hiện tại đây.</p></div></div>
+        <section class="glass-card log-card">
+          <div class="log-head"><div><p class="eyebrow">LIVE FEED</p><h2>Nhật ký hoạt động</h2></div><div class="log-tools"><span id="log-state" class="live-label"><i></i> LIVE</span><button id="clear-log" class="button button-glass button-small">Xóa log</button></div></div>
+          <div id="log-output" class="log-output"><div class="log-placeholder">Log từ AutoGC sẽ hiển thị tại đây.</div></div>
+        </section>
+        <footer>AutoGC <span>·</span> Tiến trình riêng cho từng instance <span>·</span> Nhật ký chỉ lưu trong phiên này</footer>
+      </section>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
