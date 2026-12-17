@@ -30,7 +30,7 @@ class AutoGCGui:
         self.root.title("AutoGC · Grow Castle Assistant")
         self.root.geometry("1100x800")
         self.root.minsize(900, 680)
-        self.root.configure(bg="#123d70")
+        self.root.configure(bg="#d8d4d5")
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.instances: dict[str, str] = {}
         self.bot_process: subprocess.Popen | None = None  # kept for legacy single-process status
@@ -63,23 +63,25 @@ class AutoGCGui:
     def _style(self):
         style = ttk.Style()
         style.theme_use("clam")
-        # Coastal sky palette inspired by the supplied lighthouse illustration.
-        style.configure("TFrame", background="#123d70")
-        style.configure("Card.TFrame", background="#e4f5f7")
-        style.configure("TLabel", background="#123d70", foreground="#f2fbff", font=("Segoe UI", 10))
-        style.configure("Muted.TLabel", background="#e4f5f7", foreground="#42657a", font=("Segoe UI", 9))
-        style.configure("Title.TLabel", background="#123d70", font=("Segoe UI", 25, "bold"), foreground="#fffdf3")
-        style.configure("Section.TLabel", background="#e4f5f7", font=("Segoe UI", 12, "bold"), foreground="#164a73")
-        style.configure("TButton", font=("Segoe UI", 10, "bold"), padding=(12, 8), background="#b9e5ed", foreground="#164a73")
-        style.map("TButton", background=[("active", "#d1f1f3"), ("disabled", "#a8c5d0")])
-        style.configure("Accent.TButton", background="#e19a63", foreground="#fffdf3")
-        style.map("Accent.TButton", background=[("active", "#efb47c")])
-        style.configure("Stop.TButton", background="#b9544b", foreground="white")
-        style.map("Stop.TButton", background=[("active", "#d76a58")])
-        style.configure("TCheckbutton", background="#e4f5f7", foreground="#164a73", font=("Segoe UI", 9))
-        style.map("TCheckbutton", background=[("active", "#e4f5f7")])
-        style.configure("TCombobox", padding=6)
-        style.configure("TEntry", padding=6)
+        # Soft-focus liquid-glass palette: warm frosted panes, pearl surfaces,
+        # and vivid violet/aqua controls inspired by the supplied reference.
+        style.configure("TFrame", background="#d8d4d5")
+        style.configure("Card.TFrame", background="#f2eff0", relief="solid", borderwidth=1)
+        style.configure("TLabel", background="#d8d4d5", foreground="#24212b", font=("Segoe UI", 10))
+        style.configure("Muted.TLabel", background="#f2eff0", foreground="#77717e", font=("Segoe UI", 9))
+        style.configure("Title.TLabel", background="#d8d4d5", font=("Segoe UI", 25, "bold"), foreground="#24212b")
+        style.configure("Section.TLabel", background="#f2eff0", font=("Segoe UI", 12, "bold"), foreground="#292333")
+        style.configure("TButton", font=("Segoe UI", 10, "bold"), padding=(12, 8), background="#e5e0e9", foreground="#393044", borderwidth=0)
+        style.map("TButton", background=[("active", "#eee9f3"), ("disabled", "#ddd9df")])
+        style.configure("Accent.TButton", background="#7555e8", foreground="white")
+        style.map("Accent.TButton", background=[("active", "#896ff0")])
+        style.configure("Stop.TButton", background="#e4e0e6", foreground="#a44758")
+        style.map("Stop.TButton", background=[("active", "#f2e5ea")])
+        style.configure("TCheckbutton", background="#f2eff0", foreground="#3f3947", font=("Segoe UI", 9))
+        style.map("TCheckbutton", background=[("active", "#f2eff0")])
+        style.configure("TRadiobutton", background="#f2eff0", foreground="#3f3947", font=("Segoe UI", 9))
+        style.configure("TCombobox", padding=7, fieldbackground="#fbf9fa", background="#fbf9fa", foreground="#302b38", arrowcolor="#7555e8")
+        style.configure("TEntry", padding=7, fieldbackground="#fbf9fa", foreground="#302b38")
 
     def _build(self):
         shell = ttk.Frame(self.root)
@@ -90,7 +92,7 @@ class AutoGCGui:
         title_area.pack(side="left", fill="x", expand=True)
         ttk.Label(title_area, text="AutoGC", style="Title.TLabel").pack(anchor="w")
         ttk.Label(title_area, text="Bảng điều khiển Grow Castle · BlueStacks 5", style="Muted.TLabel").pack(anchor="w", pady=(2, 0))
-        self.status = tk.Label(top, text="●  Sẵn sàng", bg="#123d70", fg="#64dca1", font=("Segoe UI", 10, "bold"))
+        self.status = tk.Label(top, text="●  Sẵn sàng", bg="#d8d4d5", fg="#39a995", font=("Segoe UI", 10, "bold"))
         self.status.pack(side="right", padx=6)
 
         tap_bar = ttk.Frame(shell, style="Card.TFrame", padding=(12, 8))
@@ -102,7 +104,7 @@ class AutoGCGui:
         body.pack(fill="both", expand=True)
         sidebar = ttk.Frame(body)
         sidebar.pack(side="left", fill="y", padx=(0, 14))
-        settings_canvas = tk.Canvas(sidebar, width=390, bg="#123d70", highlightthickness=0)
+        settings_canvas = tk.Canvas(sidebar, width=390, bg="#d8d4d5", highlightthickness=0)
         settings_scroll = ttk.Scrollbar(sidebar, orient="vertical", command=settings_canvas.yview)
         settings_canvas.configure(yscrollcommand=settings_scroll.set)
         settings_scroll.pack(side="right", fill="y")
@@ -185,7 +187,7 @@ class AutoGCGui:
         ttk.Checkbutton(option_card, text="Bật tự giải CAPTCHA", variable=self.captcha_enabled).pack(anchor="w", pady=(10, 4))
         ttk.Checkbutton(option_card, text="Tự xem quảng cáo nhận vàng", variable=self.ads_enabled).pack(anchor="w", pady=4)
         ttk.Checkbutton(option_card, text="Humanize thao tác", variable=self.humanize_enabled).pack(anchor="w", pady=4)
-        warning = tk.Label(option_card, text="Mặc định chỉ xem trước. Bật chạm thật sẽ điều khiển game.", bg="#e4f5f7", fg="#f5c36a", font=("Segoe UI", 8), wraplength=300, justify="left")
+        warning = tk.Label(option_card, text="Mặc định chỉ xem trước. Bật chạm thật sẽ điều khiển game.", bg="#f2eff0", fg="#aa78d5", font=("Segoe UI", 8), wraplength=300, justify="left")
         warning.pack(anchor="w", pady=(0, 10))
 
         logs_card = self._card(right, "NHẬT KÝ HOẠT ĐỘNG")
@@ -196,7 +198,7 @@ class AutoGCGui:
         ttk.Button(log_header, text="Xóa", command=self._clear_log).pack(side="right")
         logbox = ttk.Frame(logs_card, style="Card.TFrame")
         logbox.pack(fill="both", expand=True, pady=(0, 10))
-        self.log = tk.Text(logbox, bg="#f5fcfa", fg="#164a73", insertbackground="#ffffff", relief="flat", wrap="word", font=("Consolas", 9), padx=12, pady=10, state="disabled")
+        self.log = tk.Text(logbox, bg="#fbf9fa", fg="#393044", insertbackground="#7555e8", relief="flat", wrap="word", font=("Consolas", 9), padx=12, pady=10, state="disabled")
         scroll = ttk.Scrollbar(logbox, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(side="left", fill="both", expand=True)
@@ -231,7 +233,7 @@ class AutoGCGui:
             enabled.set(False)
 
     def refresh_instances(self):
-        self.status.configure(text="●  Đang dò giả lập...", fg="#f5c36a")
+        self.status.configure(text="●  Đang dò giả lập...", fg="#aa78d5")
         threading.Thread(target=self._discover_worker, daemon=True).start()
 
     def _discover_worker(self):
@@ -288,9 +290,9 @@ class AutoGCGui:
             row = ttk.Frame(self.instance_rows, style="Card.TFrame")
             row.pack(fill="x", pady=2)
             ttk.Label(row, text=label, style="Muted.TLabel", wraplength=210).pack(side="left", fill="x", expand=True)
-            start = ttk.Button(row, text="▶ Chạy", command=lambda instance=key: self.start_instance(instance))
+            start = ttk.Button(row, text="▶ Chạy", style="Accent.TButton", command=lambda instance=key: self.start_instance(instance))
             start.pack(side="left", padx=(4, 2))
-            stop = ttk.Button(row, text="■ Dừng", command=lambda instance=key: self.stop_instance(instance), state="disabled")
+            stop = ttk.Button(row, text="■ Dừng", style="Stop.TButton", command=lambda instance=key: self.stop_instance(instance), state="disabled")
             stop.pack(side="left", padx=(2, 0))
             self.instance_controls[key] = (start, stop)
             process = self.bot_processes.get(key)
@@ -303,15 +305,15 @@ class AutoGCGui:
             self.instance_choice.set(labels[0])
         if error and not rows:
             self.instance_hint.configure(text=f"Không dò được tự động: {error}\nBạn có thể chọn HD-Player.exe ở trên.")
-            self.status.configure(text="●  Chưa tìm thấy BlueStacks", fg="#f5c36a")
+            self.status.configure(text="●  Chưa tìm thấy BlueStacks", fg="#aa78d5")
         elif rows:
             running = sum("đang mở" in row[0] for row in rows)
             self.instance_hint.configure(text=f"{len(rows)} instance · {running} đang mở" + (f"\nConfig: {conf}" if conf else ""))
-            self.status.configure(text="●  Sẵn sàng", fg="#64dca1")
+            self.status.configure(text="●  Sẵn sàng", fg="#39a995")
             self._append_log(f"Đã nhận diện {len(rows)} instance BlueStacks.")
         else:
             self.instance_hint.configure(text="Không tìm thấy instance. Hãy kiểm tra BlueStacks đã cài đặt hoặc chọn file HD-Player.exe.")
-            self.status.configure(text="●  Chưa có instance", fg="#f5c36a")
+            self.status.configure(text="●  Chưa có instance", fg="#aa78d5")
 
     def _browse_player(self):
         path = filedialog.askopenfilename(title="Chọn BlueStacks HD-Player.exe", filetypes=(("HD-Player.exe", "HD-Player.exe"), ("Executable", "*.exe")))
@@ -367,7 +369,7 @@ class AutoGCGui:
                 command.extend(("--instance", key))
             creationflags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             subprocess.Popen(command, cwd=str(player.parent), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=creationflags)
-            self.status.configure(text="●  Đang mở BlueStacks", fg="#64dca1")
+            self.status.configure(text="●  Đang mở BlueStacks", fg="#39a995")
             self._append_log(f"Đã gửi lệnh mở BlueStacks: {' '.join(command)}")
         except Exception as exc:
             messagebox.showerror("Không mở được BlueStacks", str(exc), parent=self.root)
@@ -514,7 +516,7 @@ class AutoGCGui:
         running = sum(p.poll() is None for p in self.bot_processes.values())
         self.start_button.configure(state="normal")
         self.stop_button.configure(state="normal" if running else "disabled")
-        self.status.configure(text=f"●  {running} instance đang chạy" if running else "●  Sẵn sàng", fg="#b9f2e8" if running else "#164a73")
+        self.status.configure(text=f"●  {running} instance đang chạy" if running else "●  Sẵn sàng", fg="#53bdb7" if running else "#164a73")
 
     def _append_log(self, line):
         self.log.configure(state="normal")
