@@ -225,7 +225,7 @@ class AutoGCGui:
                                     for token, _label in CAST_GUI_SLOTS},
                     adb_path=self.adb_path, conf_path=self.conf_path,
                     _selected_key=lambda: key)
-                command = self._build_autoplay_command(context, key)
+                command = AutoGCGui._build_autoplay_command(context, key)
                 env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
                 process = subprocess.Popen(command, cwd=str(ROOT), stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
