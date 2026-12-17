@@ -26,6 +26,11 @@ class FakeThread:
 
 
 class WebviewApiTests(TestCase):
+    def test_native_webview_window_is_not_public_api_surface(self):
+        api = gui.AutoGCGui()
+        self.assertFalse(hasattr(api, "window"))
+        self.assertIn("_window", vars(api))
+
     def config(self, mode):
         return {
             "mode": mode, "seconds": "0", "tap": False, "captcha": True,

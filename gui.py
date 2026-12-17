@@ -33,7 +33,7 @@ class AutoGCGui:
         self.processes = {}
         self.events = queue.Queue()
         self.lock = threading.RLock()
-        self.window = None
+        self._window = None  # private: prevent pywebview API introspecting the native Window object
         self.instances = []
 
     def _selected_key(self):
@@ -158,7 +158,7 @@ class AutoGCGui:
     def choose_player(self):
         try:
             import webview
-            window = self.window or (webview.windows[0] if webview.windows else None)
+            window = self._window or (webview.windows[0] if webview.windows else None)
             if not window:
                 return {"ok": False, "error": "Cửa sổ giao diện chưa sẵn sàng."}
             selection = window.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=False,
@@ -304,7 +304,7 @@ def main():
         ui_dir = Path(sys._MEIPASS) / "ui"
     window = webview.create_window("AutoGC · Liquid Glass", url=(ui_dir / "index.html").as_uri(),
         js_api=api, width=1240, height=860, min_size=(920, 680), background_color="#f4efe9")
-    api.window = window
+    api._window = window
     webview.start(debug=False)
 
 
