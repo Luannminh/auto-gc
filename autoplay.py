@@ -141,6 +141,28 @@ CAST_SLOT_ALIASES = {
 CAST_PLAN_UNLIMITED_VALUES = {"inf", "infinity", "unlimited", "*", "∞"}
 
 
+def parse_boss_cast_slots(spec):
+    """Parse an ordered comma-separated list of skill tokens reserved for Boss fights."""
+    if spec is None or spec == "":
+        return ()
+    if not isinstance(spec, str):
+        raise ValueError(f"boss cast slots must be a string, not {type(spec).__name__}")
+    slots = []
+    seen = set()
+    for part in spec.split(","):
+        token = part.strip().lower()
+        if not token:
+            continue
+        index = CAST_SLOT_ALIASES.get(token)
+        if index is None:
+            raise ValueError(f"unknown boss cast slot {token!r}; choose from {', '.join(CAST_SLOT_TOKENS)}")
+        if index in seen:
+            raise ValueError(f"duplicate Boss cast slot {token!r}")
+        seen.add(index)
+        slots.append(index)
+    return tuple(slots)
+
+
 def parse_cast_plan(spec):
     """Parse ``archer1=3,skill1=2,hero12=inf`` into {SKILLS index: limit}.
 
@@ -837,6 +859,7 @@ class Player:
         rng=None,
         cast_mode="auto",
         cast_plan=None,
+        boss_cast_slots=None,
     ):
         if mode in {"skip", "skip10", "skip20", "skip30"}:
             mode_tier = SKIP_GEM_THRESHOLD if mode == "skip" else int(mode[4:])
@@ -859,6 +882,7 @@ class Player:
         # None in auto mode (original priority and Boss-only behaviour);
         # in custom mode a mapping {SKILLS index: limit | None}.
         self.cast_plan = parse_cast_plan(cast_plan) if cast_mode == "custom" else None
+        self.boss_cast_slots = parse_boss_cast_slots(boss_cast_slots)
         if cast_mode == "custom" and not self.cast_plan:
             raise ValueError("custom cast mode requires at least one enabled cast slot")
         self.cast_counts = {}
@@ -1234,6 +1258,16 @@ class Player:
         self.observe_skill_bars(ready, smith_ready=smith_ready)
         if time - self.last_skill < self.skill_cooldown:
             return None
+        # User-selected Boss skills are held while no Boss is visible and
+        # outrank every ordinary skill (and Smith) as soon as the Boss appears.
+        if boss:
+            for index in self.boss_cast_slots:
+                if index in ready and index not in self.skills_used:
+                    self.skills_used[index] = 0
+                    self.last_skill = time
+                    self._record_cast(index)
+                    label, x, _, y = SKILLS[index]
+                    return Action(f"cast {label}", (x, y))
         if not early_only and smith_ready and hp_low and "smith" not in self.skills_used:
             self.skills_used["smith"] = 0
             self.last_skill = time
@@ -1249,6 +1283,8 @@ class Player:
         # An explicitly selected slot 12 can cast without a Boss in custom mode.
         for index, (label, x, _, y) in enumerate(SKILLS):
             if early_only and index != EARLY_CAST_SKILL_INDEX:
+                continue
+            if index in self.boss_cast_slots and not boss:
                 continue
             if self.cast_mode == "custom":
                 if not self._cast_slot_allowed(index):
@@ -1355,6 +1391,7 @@ def play(args, target, report, journal):
         humanize=use_humanize,
         cast_mode=cast_mode,
         cast_plan=getattr(args, "cast_plan", None) if cast_mode == "custom" else None,
+        boss_cast_slots=getattr(args, "boss_cast_slots", None),
     )
     cast_label = "auto" if cast_mode == "auto" else f"custom({format_cast_plan(player.cast_plan)})"
     vision = Vision(True, skip_tier=skip_tier if is_wave_mode else 0)
@@ -1556,6 +1593,9 @@ def main():
                              "most the given number of times per battle ('inf' or a bare token = "
                              "unlimited, 0 = never); slots not listed never cast. "
                              "Requires --cast-mode custom")
+    parser.add_argument("--boss-cast-slots", metavar="SLOTS",
+                        help="ordered skill slots reserved for Boss fights, e.g. 'skill1,skill2'; "
+                             "these skills are held until Boss appears and have first cast priority")
     parser.add_argument("--upgrade-hero", nargs="?", const=GEM_THRESHOLD, type=int, metavar="GEMS",
                         help="upgrade the selected Hero when white gems >= GEMS (default: 50)")
     parser.add_argument("--hero-slot", type=int, choices=range(1, 13), metavar="{1..12}",
@@ -1598,6 +1638,10 @@ def main():
             parser.error(f"--cast-plan: {exc}")
         if not cast_plan:
             parser.error("--cast-plan must select at least one slot with a limit >= 1 or 'inf'")
+    try:
+        boss_cast_slots = parse_boss_cast_slots(args.boss_cast_slots)
+    except ValueError as exc:
+        parser.error(f"--boss-cast-slots: {exc}")
 
     def report(time, message):
         print(f"{time:6.2f}s  {message}", flush=True)

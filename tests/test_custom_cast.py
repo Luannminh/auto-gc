@@ -15,6 +15,7 @@ from autoplay import (
     Player,
     Screen,
     format_cast_plan,
+    parse_boss_cast_slots,
     parse_cast_plan,
 )
 from emulator import EmulatorTarget
@@ -56,6 +57,33 @@ class CastPlanParsingTests(unittest.TestCase):
             with self.subTest(plan=plan):
                 with self.assertRaises(ValueError):
                     parse_cast_plan(plan)
+
+
+class BossCastPriorityTests(unittest.TestCase):
+    def test_boss_slot_plan_preserves_priority_order_and_aliases(self):
+        self.assertEqual(parse_boss_cast_slots("skill2,hero4,archer1"), (3, 2, 0))
+        self.assertEqual(parse_boss_cast_slots(None), ())
+        for invalid in ("unknown", "skill1,hero4", "archer3"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                parse_boss_cast_slots(invalid)
+
+    def test_selected_slots_are_held_until_boss_and_cast_before_everything(self):
+        player = Player("wave", lambda *args: None, watch_ads=False,
+                        boss_cast_slots="skill2,archer1")
+        # Selected Boss skills are held outside Boss fights, even though ready.
+        self.assertIsNone(player.cast(0, (0, 3), boss=False))
+        # The first configured slot wins over ordinary skills and emergency Smith.
+        self.assertEqual(player.cast(0.2, (0, 1, 3), boss=True, smith_ready=True, hp_low=True).name,
+                         "cast skill 2")
+
+    def test_boss_slots_work_alongside_custom_plan(self):
+        player = Player("wave", lambda *args: None, watch_ads=False,
+                        cast_mode="custom", cast_plan="archer2=1",
+                        boss_cast_slots="skill1")
+        # skill1 is permitted by the Boss-only selector, though not by the
+        # regular custom plan; outside Boss it remains suppressed.
+        self.assertIsNone(player.cast(0, (2,), boss=False))
+        self.assertEqual(player.cast(0.2, (1, 2), boss=True).name, "cast skill 1")
 
 
 class CustomCastPlayerTests(unittest.TestCase):

@@ -123,6 +123,14 @@ class AutoGCGui:
             if not parts:
                 raise ValueError("Chế độ cast tùy chỉnh: hãy chọn ít nhất 1 ô skill để cast.")
             command += ["--cast-mode", "custom", "--cast-plan", ",".join(parts)]
+        boss_enabled = getattr(self, "boss_cast_enabled", None)
+        if boss_enabled and boss_enabled.get():
+            boss_vars = getattr(self, "boss_cast_vars", {}) or {}
+            boss_slots = [token for token, _label in CAST_GUI_SLOTS
+                          if token in boss_vars and boss_vars[token].get()]
+            if not boss_slots:
+                raise ValueError("Đã bật ưu tiên Boss nhưng chưa chọn ô skill nào.")
+            command += ["--boss-cast-slots", ",".join(boss_slots)]
         if self.adb_path:
             command += ["--adb", str(self.adb_path)]
         if self.conf_path:
@@ -220,6 +228,9 @@ class AutoGCGui:
                     upgrade=_Value(str(config.get("upgrade", "Không nâng cấp"))),
                     hero_slot=_Value(str(config.get("hero_slot", "3"))),
                     cast_mode=_Value(str(config.get("cast_mode", "auto"))),
+                    boss_cast_enabled=_Value(bool(config.get("boss_cast_enabled", False))),
+                    boss_cast_vars={token: _Value(bool((config.get("boss_cast", {}) or {}).get(token, False)))
+                                    for token, _label in CAST_GUI_SLOTS},
                     cast_slot_vars={token: (_Value(bool((config.get("cast", {}) or {}).get(token, {}).get("enabled", False))),
                                             _Value(str((config.get("cast", {}) or {}).get(token, {}).get("count", "∞"))))
                                     for token, _label in CAST_GUI_SLOTS},

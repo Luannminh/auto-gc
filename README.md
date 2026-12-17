@@ -214,6 +214,18 @@ Nếu một lượt tráo quá chồng lấp chưa đủ độ tin cậy hoặc 
 
 Dùng `--cast-mode custom --cast-plan 'archer1=3,skill1=2,hero12=inf'` để **chỉ cast các ô được liệt kê**, tối đa 3 lượt Archer 1, 2 lượt Skill 1 và không giới hạn Skill 9 (ô Hero 12) **trong mỗi trận**. Ô không liệt kê sẽ không cast; khi sang trận mới, số lượt được đặt lại. Mỗi ô đã chọn chỉ được cast khi sẵn sàng; các giới hạn không làm thay đổi thời gian chờ `0.45s` (riêng ô Hero 4 được chọn có thể cast từ `0.25s`), khoảng cách cast `0.20s`, ưu tiên Smith → Archer → Hero hoặc cơ chế khóa ô sau khi bấm. CAPTCHA/hộp thoại làm tạm dừng cast nhưng **không đặt lại** lượt của trận đang đánh. Smith vẫn tự cast khi máu lâu đài `< 50%` và **không nằm trong danh sách tùy chỉnh**.
 
+### Ưu tiên skill riêng khi gặp Boss
+
+Dùng **Ưu tiên cast khi gặp Boss** trong cấu hình từng instance để chọn một hoặc nhiều ô skill. Các ô được chọn sẽ bị giữ lại khi chưa thấy thanh máu `BOSS`; khi Boss xuất hiện, skill sẵn sàng đầu tiên theo thứ tự lựa chọn sẽ được cast **trước skill thường và cả Smith khẩn cấp**. Các skill không chọn vẫn giữ hành vi cast bình thường. Tính năng độc lập với `--cast-mode custom` và được bật tắt riêng theo cấu hình instance trong giao diện.
+
+CLI tương đương: `--boss-cast-slots 'skill2,skill1'` (nhận cả `archer1`, `archer2`, `skill1..skill9` và alias `hero4..hero12`). Ví dụ:
+
+```powershell
+.\.venv\Scripts\python.exe autoplay.py --mode wave --boss-cast-slots 'skill2,skill1' --tap
+```
+
+Nếu chọn nhiều ô, thứ tự trong `--boss-cast-slots` là thứ tự ưu tiên; GUI dùng thứ tự hiển thị trong lưới skill.
+
 | Tên ô trong `--cast-plan` | Vị trí trong trận | Tên tương đương |
 | --- | --- | --- |
 | `archer1`, `archer2` | 2 kỹ năng Archer | `a1`, `a2` |

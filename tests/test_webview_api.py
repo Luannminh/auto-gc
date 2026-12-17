@@ -36,6 +36,7 @@ class WebviewApiTests(TestCase):
             "mode": mode, "seconds": "0", "tap": False, "captcha": True,
             "ads": True, "humanize": True, "upgrade": "Không nâng cấp",
             "upgrade_gems": "50", "hero_slot": "3", "cast_mode": "auto", "cast": {},
+            "boss_cast_enabled": False, "boss_cast": {},
         }
 
     def test_each_instance_gets_its_own_mode_and_stop(self):
@@ -49,12 +50,15 @@ class WebviewApiTests(TestCase):
 
         with patch.object(gui.subprocess, "Popen", side_effect=fake_popen), patch.object(gui.threading, "Thread", FakeThread):
             first = api.start_instance("Pie64", self.config("wave"))
-            second = api.start_instance("Pie64_1", self.config("skip30"))
+            boss_config = self.config("skip30")
+            boss_config.update(boss_cast_enabled=True, boss_cast={"skill1": True, "archer2": True})
+            second = api.start_instance("Pie64_1", boss_config)
             self.assertTrue(first["ok"])
             self.assertTrue(second["ok"])
             self.assertEqual(spawned[0][0][spawned[0][0].index("--mode") + 1], "wave")
             self.assertEqual(spawned[1][0][spawned[1][0].index("--mode") + 1], "skip30")
             self.assertEqual(spawned[1][0][spawned[1][0].index("--instance") + 1], "Pie64_1")
+            self.assertEqual(spawned[1][0][spawned[1][0].index("--boss-cast-slots") + 1], "archer2,skill1")
             self.assertTrue(api.stop_instance("Pie64")["ok"])
             self.assertTrue(spawned[0][1].terminated)
             self.assertFalse(spawned[1][1].terminated)

@@ -2,7 +2,7 @@
   const $ = (selector) => document.querySelector(selector);
   const state = { instances: [], running: new Set(), api: null, refreshBusy: false, configs: new Map(), currentConfigKey: '' };
   const castSlots = [['archer1','Archer 1'],['archer2','Archer 2'],...Array.from({length:9},(_,i)=>[`skill${i+1}`,`Skill ${i+1}`])];
-  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}]))});
+  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false]))});
   const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function makeCastGrid() {
@@ -18,19 +18,27 @@
         el.disabled = !$('#custom-cast').checked || (el.matches('[data-limit]') && !document.querySelector(`[data-cast="${el.dataset.limit}"]`).checked);
       });
     });
+    $('#boss-cast-grid').innerHTML = castSlots.map(([id,label]) => `<label class="cast-slot boss-slot"><input type="checkbox" data-boss="${id}" disabled><span>${label}</span></label>`).join('');
+    $('#boss-cast-enabled').addEventListener('change', () => {
+      document.querySelectorAll('[data-boss]').forEach(el => { el.disabled = !$('#boss-cast-enabled').checked; });
+    });
   }
 
   function readConfig() {
     const cast = {};
+    const bossCast = {};
     for (const [id] of castSlots) {
       const enabled = document.querySelector(`[data-cast="${id}"]`).checked;
       cast[id] = {enabled, count: document.querySelector(`[data-limit="${id}"]`).value.trim() || '∞'};
+      bossCast[id] = document.querySelector(`[data-boss="${id}"]`).checked;
     }
     return {
       mode: $('#mode').value, seconds: $('#seconds').value, tap: $('#tap').checked,
       captcha: $('#captcha').checked, ads: $('#ads').checked, humanize: $('#humanize').checked,
       upgrade: $('#upgrade').value, upgrade_gems: $('#gems').value, hero_slot: $('#hero-slot').value,
-      cast_mode: $('#custom-cast').checked ? 'custom' : 'auto', cast
+      cast_mode: $('#custom-cast').checked ? 'custom' : 'auto', cast,
+      boss_cast_enabled: $('#boss-cast-enabled').checked,
+      boss_cast: bossCast
     };
   }
 
@@ -52,6 +60,7 @@
     $('#gems').value = config.upgrade_gems;
     $('#hero-slot').value = config.hero_slot;
     $('#custom-cast').checked = config.cast_mode === 'custom';
+    $('#boss-cast-enabled').checked = !!config.boss_cast_enabled;
     for (const [id] of castSlots) {
       const slot = (config.cast || {})[id] || {enabled:false,count:'∞'};
       const checkbox = document.querySelector(`[data-cast="${id}"]`);
@@ -60,6 +69,9 @@
       checkbox.disabled = config.cast_mode !== 'custom';
       limit.value = slot.count || '∞';
       limit.disabled = config.cast_mode !== 'custom' || !slot.enabled;
+      const bossCheckbox = document.querySelector(`[data-boss="${id}"]`);
+      bossCheckbox.checked = !!((config.boss_cast || {})[id]);
+      bossCheckbox.disabled = !config.boss_cast_enabled;
     }
     if (state.currentConfigKey) state.configs.set(state.currentConfigKey, config);
   }
