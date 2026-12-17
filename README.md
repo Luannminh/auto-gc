@@ -21,6 +21,8 @@ python -m venv .venv
 
 ## 2. Giao diện desktop AutoGC
 
+Giao diện desktop dùng **pywebview + HTML/CSS/JavaScript** (Edge WebView2 trên Windows); logic tự động hóa vẫn chạy bằng backend Python hiện có. Màn hình Liquid Glass cung cấp danh sách BlueStacks, nút Chạy/Dừng độc lập từng instance, cấu hình AutoGC riêng theo instance (gồm chế độ wave/replay/skip) và nhật ký realtime. `requirements.txt` cài pywebview cùng thư viện backend.
+
 Mở PowerShell tại thư mục dự án và chạy:
 
 ```powershell
@@ -29,15 +31,15 @@ Mở PowerShell tại thư mục dự án và chạy:
 
 ### Shortcut trên Desktop, không cần mở terminal
 
-Để không phải mở PowerShell mỗi lần, chạy **một lần** lệnh sau để tạo shortcut `AutoGC.lnk` trên Desktop (hoặc nhấp đúp [`scripts/create-shortcut.bat`](scripts/create-shortcut.bat)):
+Để không phải mở PowerShell mỗi lần, tạo shortcut `AutoGC.lnk` trên Desktop **một lần** bằng cách nhấp đúp [`scripts/create-shortcut.vbs`](scripts/create-shortcut.vbs) (chạy ẩn, không hiện Command Prompt). Có thể thay bằng [`scripts/create-shortcut.bat`](scripts/create-shortcut.bat) hoặc lệnh PowerShell sau:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps1
 ```
 
-Shortcut dùng `.venv\Scripts\pythonw.exe` nên giao diện mở ra mà **không có cửa sổ console nào**; nhấp đúp shortcut là chạy, đóng shortcut cũng không ảnh hưởng tiến trình. Nếu chưa tạo `.venv` thì script tự dùng `pythonw.exe` trên PATH (cần đã cài `requirements.txt` cho bản Python đó). Lỗi khởi động (nếu có) được ghi vào [logs/gui.log](logs/gui.log) thay vì cửa sổ console. Muốn ghim vào thanh tác vụ: nhấp phải shortcut → **Pin to taskbar**.
+Shortcut ưu tiên `dist\AutoGC\AutoGC.exe` nếu đã đóng gói; nếu chưa thì dùng `.venv\Scripts\pythonw.exe`, mở giao diện mà **không có cửa sổ console**. Nếu shortcut cũ đã pin lên taskbar, hãy bỏ pin, chạy lại `create-shortcut.vbs` để tạo/cập nhật shortcut mới rồi pin lại. Khi chạy source mode, nếu chưa có `.venv` thì script dùng `pythonw.exe` trên PATH (cần cài `requirements.txt` cho Python đó). Lỗi khởi động được ghi vào [logs/gui.log](logs/gui.log).
 
-Giao diện cho phép làm mới/chọn instance, **mở BlueStacks 5 trực tiếp** (gọi `HD-Player.exe --instance <mã>`), chọn chế độ Wave/Replay/Skip, chạy hoặc dừng AutoGC và xem nhật ký trực tiếp. Trong thẻ **CAST SKILL TÙY CHỈNH**, chọn **Tùy chỉnh theo ô**, tích những ô muốn cast và nhập số lượt tối đa cho từng ô (`∞` nếu không giới hạn); bỏ tích ô nào thì ô đó không cast. Chọn **Tự động (như cũ)** để giữ nguyên cách cast mặc định. Danh sách nằm ở cột bên trái có thể cuộn xuống để xem đủ các ô. Nếu BlueStacks không tự được tìm thấy, dùng nút **Chọn** để chỉ định `HD-Player.exe`; danh sách instance có thể nhập tay bằng mã như `Pie64` hoặc `Pie64_1`. Danh sách tự nhận diện **instance thứ hai trở đi** (kể cả khi tiến trình không mang cờ `--instance` trên dòng lệnh) nhờ ghép tiêu đề cửa sổ với tên hiển thị trong `bluestacks.conf`, nên trạng thái *đang mở / đã tắt* và cửa sổ cần chụp luôn đúng cho từng instance.
+Giao diện cho phép quét/làm mới danh sách instance, chọn `HD-Player.exe` nếu cần, mở BlueStacks theo instance, cấu hình chế độ Wave/Replay/Skip, nâng cấp, CAPTCHA, quảng cáo và custom cast. Mỗi thẻ instance có nút **Chạy**/**Dừng** riêng; **CHẠY AUTOGC** chạy instance đang chọn, còn **DỪNG TẤT CẢ** dừng các phiên đang chạy. Nhật ký được gắn mã instance và cập nhật trực tiếp. Danh sách instance thứ hai trở đi vẫn được nhận diện qua `bluestacks.conf` và tiêu đề cửa sổ BlueStacks.
 
 Mặc định giao diện chạy ở chế độ **xem trước**, không gửi thao tác chạm. Chỉ bật **Gửi thao tác chạm thật** khi đã mở Grow Castle và muốn AutoGC điều khiển game; giao diện sẽ hỏi xác nhận trước khi bắt đầu.
 
@@ -211,6 +213,18 @@ Nếu một lượt tráo quá chồng lấp chưa đủ độ tin cậy hoặc 
 ### Chế độ cast skill tùy chỉnh
 
 Dùng `--cast-mode custom --cast-plan 'archer1=3,skill1=2,hero12=inf'` để **chỉ cast các ô được liệt kê**, tối đa 3 lượt Archer 1, 2 lượt Skill 1 và không giới hạn Skill 9 (ô Hero 12) **trong mỗi trận**. Ô không liệt kê sẽ không cast; khi sang trận mới, số lượt được đặt lại. Mỗi ô đã chọn chỉ được cast khi sẵn sàng; các giới hạn không làm thay đổi thời gian chờ `0.45s` (riêng ô Hero 4 được chọn có thể cast từ `0.25s`), khoảng cách cast `0.20s`, ưu tiên Smith → Archer → Hero hoặc cơ chế khóa ô sau khi bấm. CAPTCHA/hộp thoại làm tạm dừng cast nhưng **không đặt lại** lượt của trận đang đánh. Smith vẫn tự cast khi máu lâu đài `< 50%` và **không nằm trong danh sách tùy chỉnh**.
+
+### Ưu tiên skill riêng khi gặp Boss
+
+Dùng **Ưu tiên cast khi gặp Boss** trong cấu hình từng instance để chọn một hoặc nhiều ô skill. Các ô được chọn sẽ bị giữ lại khi chưa thấy thanh máu `BOSS`; khi Boss xuất hiện, skill sẵn sàng đầu tiên theo thứ tự lựa chọn sẽ được cast **trước skill thường và cả Smith khẩn cấp**. Các skill không chọn vẫn giữ hành vi cast bình thường. Tính năng độc lập với `--cast-mode custom` và được bật tắt riêng theo cấu hình instance trong giao diện.
+
+CLI tương đương: `--boss-cast-slots 'skill2,skill1'` (nhận cả `archer1`, `archer2`, `skill1..skill9` và alias `hero4..hero12`). Ví dụ:
+
+```powershell
+.\.venv\Scripts\python.exe autoplay.py --mode wave --boss-cast-slots 'skill2,skill1' --tap
+```
+
+Nếu chọn nhiều ô, thứ tự trong `--boss-cast-slots` là thứ tự ưu tiên; GUI dùng thứ tự hiển thị trong lưới skill.
 
 | Tên ô trong `--cast-plan` | Vị trí trong trận | Tên tương đương |
 | --- | --- | --- |
