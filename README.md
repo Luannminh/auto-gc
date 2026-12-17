@@ -31,7 +31,7 @@ Mở PowerShell tại thư mục dự án và chạy:
 
 ### Shortcut trên Desktop, không cần mở terminal
 
-Để không phải mở PowerShell mỗi lần, chạy **một lần** lệnh sau để tạo shortcut `AutoGC.lnk` trên Desktop (hoặc nhấp đúp [`scripts/create-shortcut.bat`](scripts/create-shortcut.bat)):
+Để không phải mở PowerShell mỗi lần, tạo shortcut `AutoGC.lnk` trên Desktop **một lần** bằng cách nhấp đúp [`scripts/create-shortcut.vbs`](scripts/create-shortcut.vbs) (chạy ẩn, không hiện Command Prompt). Có thể thay bằng [`scripts/create-shortcut.bat`](scripts/create-shortcut.bat) hoặc lệnh PowerShell sau:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\create-shortcut.ps1
