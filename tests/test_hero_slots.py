@@ -62,28 +62,48 @@ class HeroSlotsTest(unittest.TestCase):
             self.assertEqual(recovered.batch.confirmed, 10)
             self.assertIn("+10", next_action.name)
 
-    def test_journal_blocks_switching_while_batch_is_unfinished(self):
+    def test_switch_closes_old_panel_before_opening_new_slot(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "journal.json"
-            for old_slot in (None, 7):
-                data = Batch(50, 10, False, pending_cost=1, hero_slot=old_slot)
-                path.write_text(json.dumps(data.__dict__))
-                slot = old_slot or 3
-                self.assertTrue(self.make_upgrade(slot, path).recovered_pending)
-                with self.assertRaisesRegex(ValueError, f"--hero-slot {slot}"):
-                    self.make_upgrade(12, path)
-            path.write_text(json.dumps(Batch(50, 10, False, done=True, closed=True, hero_slot=7).__dict__))
-            self.assertEqual(self.make_upgrade(12, path).hero_slot, 12)
+            for old_slot in (None, 12):
+                with self.subTest(old_slot=old_slot):
+                    path.write_text(json.dumps(Batch(50, 10, False, pending_cost=1, hero_slot=old_slot).__dict__))
+                    upgrade = self.make_upgrade(8, path)
+                    self.assertTrue(upgrade.switching_hero)
+                    self.assertIsNone(json.loads(path.read_text())["pending_cost"])
+                    detail = screen("tower", gems=49, level=11, cost=1)
+                    upgrade.feed(0, detail)
+                    _, action = upgrade.feed(0.2, detail)
+                    self.assertEqual(action.point, DETAIL_CLOSE)
+                    castles = screen("castles")
+                    upgrade.feed(0.4, castles)
+                    _, action = upgrade.feed(0.6, castles)
+                    self.assertEqual(action.point, LIST_CLOSE)
+                    home = screen("home", gems=100, layout="hero")
+                    upgrade.feed(0.8, home)
+                    upgrade.feed(1.0, home)
+                    _, action = upgrade.feed(1.2, home)
+                    self.assertEqual(action.point, HERO_SLOTS[7])
 
-    def test_legacy_journal_without_slot_is_slot_three(self):
+    def test_switch_from_home_and_closed_journal(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "journal.json"
+            for closed in (False, True):
+                path.write_text(json.dumps(Batch(50, 10, False, done=closed, closed=closed, hero_slot=12).__dict__))
+                upgrade = self.make_upgrade(8, path)
+                home = screen("home", gems=100, layout="hero")
+                upgrade.feed(0, home)
+                upgrade.feed(0.2, home)
+                _, action = upgrade.feed(0.4, home)
+                self.assertEqual(action.point, HERO_SLOTS[7])
+
+    def test_same_slot_still_recovers_pending_tap(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "journal.json"
             data = Batch(50, 10, False, pending_cost=1).__dict__
             del data["hero_slot"]
             path.write_text(json.dumps(data))
             self.assertTrue(self.make_upgrade(3, path).recovered_pending)
-            with self.assertRaisesRegex(ValueError, "--hero-slot 3"):
-                self.make_upgrade(1, path)
 
     def test_opening_empty_slot_times_out_and_closes_list(self):
         upgrade = self.make_upgrade(1)
