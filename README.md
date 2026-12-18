@@ -136,7 +136,7 @@ Các ô Hero được đánh số **trái sang phải, trên xuống dưới**:
 10  11  12
 ```
 
-Chọn ô có Hero đã gắn. Sau khi kết thúc trận ở chế độ Wave (kể cả Skip), tool chờ màn chính ổn định thêm **4 giây** trước khi nâng Hero hoặc bắt đầu trận tiếp, để thông báo xếp hạng có thời gian biến mất. Chế độ Replay giữ nguyên thời gian như trước. Nếu đang khôi phục một đợt nâng chưa kết thúc sau khi dừng chương trình, hãy chạy lại với ô cũ để xử lý xong đợt đó trước khi đổi ô.
+Chọn ô có Hero đã gắn. Sau khi kết thúc trận ở chế độ Wave (kể cả Skip), tool chờ màn chính ổn định thêm **4 giây** trước khi nâng Hero hoặc bắt đầu trận tiếp, để thông báo xếp hạng có thời gian biến mất. Chế độ Replay giữ nguyên thời gian như trước. Khi đổi ô sau khi dừng giữa một đợt nâng, tool sẽ đóng bảng Hero cũ trước, bỏ qua thao tác cũ chưa xác nhận và sau đó mới nâng ô mới khi đủ điều kiện.
 
 ```powershell
 # Chạy Wave và tự nâng Hero góc trên bên phải khi kim cương trắng >= 50 (mặc định)

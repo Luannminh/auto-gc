@@ -126,6 +126,7 @@ class TowerUpgrade:
         self.journal = journal
         self.batch = None
         self.recovered_pending = False
+        self.switching_hero = False
         if journal is not None and journal.exists():
             data = json.loads(journal.read_text(encoding="utf-8"))
             if data is not None:
@@ -135,22 +136,25 @@ class TowerUpgrade:
                 except (TypeError, ValueError):
                     batch = None
                 if batch is not None:
-                    # An unfinished journal may refer to a different hero whose detail
-                    # panel is still open. Never apply its recovery to another slot.
+                    # A panel left open belongs to the old slot. Close it before
+                    # opening the newly selected hero; never replay its pending tap.
                     old_slot = batch.hero_slot or DEFAULT_HERO_SLOT
-                    if target == "hero" and not batch.closed and old_slot != hero_slot:
-                        raise ValueError(
-                            f"Unfinished Hero upgrade for slot {old_slot}; restart with "
-                            f"--hero-slot {old_slot} and finish it before selecting slot {hero_slot}."
-                        )
-                    if not batch.closed and batch.pending_cost is None and not batch.done:
-                        batch = None
-                    else:
-                        if batch.confirmed >= self.upgrade_count or batch.closed:
-                            batch.done = True
-                        self.recovered_pending = batch.pending_cost is not None
+                    if target == "hero" and old_slot != hero_slot:
+                        batch.pending_cost = None
+                        batch.pending_levels = 1
+                        batch.done = True
+                        batch.closed = False
+                        self.switching_hero = True
+                        self.report(0, f"Switching Hero slot {old_slot} to {hero_slot}: closing the previous upgrade menu.")
+                    if batch is not None:
+                        if not batch.closed and batch.pending_cost is None and not batch.done:
+                            batch = None
+                        else:
+                            if batch.confirmed >= self.upgrade_count or batch.closed:
+                                batch.done = True
+                            self.recovered_pending = batch.pending_cost is not None
                 self.batch = batch
-                if self.batch is None:
+                if self.batch is None or self.switching_hero:
                     self.save()
         self.active = self.batch is not None and not self.batch.closed
         self.restore_hero = self.batch is not None and self.batch.restore_hero
@@ -255,6 +259,15 @@ class TowerUpgrade:
         if not self.active:
             if not allow_start:
                 return False, None
+            if self.batch is not None and self.switching_hero:
+                # Do not open or charge a new hero until the old menu is gone,
+                # even if closing it timed out.
+                if name != "home" or not stable:
+                    return False, None
+                self.batch = None
+                self.switching_hero = False
+                self.restore_hero = False
+                self.save()
             if self.batch is not None:
                 rearmed = (
                     self.rearmed_by_battle
