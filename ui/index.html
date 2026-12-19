@@ -34,6 +34,8 @@
           <label class="field-label" for="upgrade">Tự động nâng cấp</label><select id="upgrade"><option>Không nâng cấp</option><option>Hero</option><option>Tháp</option></select>
           <div class="two-fields"><div><label class="field-label" for="gems">Ngưỡng kim cương</label><input id="gems" type="number" min="1" value="50"></div><div><label class="field-label" for="hero-slot">Ô Hero</label><select id="hero-slot"></select></div></div>
           <label class="field-label" for="smith-hp-threshold">Smith cast khi máu lâu đài dưới (%)</label><input id="smith-hp-threshold" type="number" min="1" max="100" step="1" value="50">
+          <label class="field-label" for="skip-close-cast">Ô skill cast ngay sau khi đóng bảng Skip <small>(chỉ chọn dùng trong Wave)</small></label><select id="skip-close-cast"><option value="">Không chọn</option><option value="archer1">Archer 1</option><option value="archer2">Archer 2</option><option value="skill1">Skill 1</option><option value="skill2">Skill 2</option><option value="skill3">Skill 3</option><option value="skill4">Skill 4</option><option value="skill5">Skill 5</option><option value="skill6">Skill 6</option><option value="skill7">Skill 7</option><option value="skill8">Skill 8</option><option value="skill9">Skill 9</option></select>
+          <p class="hint">Ở chế độ Wave, bảng Skip tự đóng. Nếu chọn ô, skill sẽ được ưu tiên cast ngay khi đã sẵn sàng sau khi đóng bảng.</p>
           <div class="switch-list">
             <label class="switch-row"><span><b>Chạm thật</b><small>Gửi thao tác vào game</small></span><input id="tap" type="checkbox"><i></i></label>
             <label class="switch-row"><span><b>Tự giải CAPTCHA</b></span><input id="captcha" type="checkbox" checked><i></i></label>

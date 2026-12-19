@@ -2,7 +2,7 @@
   const $ = (selector) => document.querySelector(selector);
   const state = { instances: [], running: new Set(), api: null, refreshBusy: false, configs: new Map(), currentConfigKey: '' };
   const castSlots = [['archer1','Archer 1'],['archer2','Archer 2'],...Array.from({length:9},(_,i)=>[`skill${i+1}`,`Skill ${i+1}`])];
-  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',smith_hp_threshold:'50',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false]))});
+  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',smith_hp_threshold:'50',skip_close_cast:'',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false]))});
   const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function makeCastGrid() {
@@ -37,6 +37,7 @@
       captcha: $('#captcha').checked, ads: $('#ads').checked, humanize: $('#humanize').checked,
       upgrade: $('#upgrade').value, upgrade_gems: $('#gems').value, hero_slot: $('#hero-slot').value,
       smith_hp_threshold: $('#smith-hp-threshold').value,
+      skip_close_cast: $('#skip-close-cast').value,
       cast_mode: $('#custom-cast').checked ? 'custom' : 'auto', cast,
       boss_cast_enabled: $('#boss-cast-enabled').checked,
       boss_cast: bossCast
@@ -61,6 +62,7 @@
     $('#gems').value = config.upgrade_gems;
     $('#hero-slot').value = config.hero_slot;
     $('#smith-hp-threshold').value = config.smith_hp_threshold ?? '50';
+    $('#skip-close-cast').value = config.skip_close_cast ?? '';
     $('#custom-cast').checked = config.cast_mode === 'custom';
     $('#boss-cast-enabled').checked = !!config.boss_cast_enabled;
     for (const [id] of castSlots) {
