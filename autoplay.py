@@ -360,8 +360,9 @@ class Screen:
 
 
 class Vision:
-    def __init__(self, upgrade_tower=True, *, skip_tier=0):
+    def __init__(self, upgrade_tower=True, *, skip_tier=0, smith_hp_threshold=50):
         self.skip_tier = skip_tier
+        self.smith_hp_threshold = smith_hp_threshold
         atlas_path = Path(__file__).with_name("play_templates.npz")
         with np.load(atlas_path, allow_pickle=False) as atlas:
             self.templates = {name: atlas[name].astype(np.int16) for name in TEMPLATES}
@@ -637,12 +638,15 @@ class Vision:
         return health.sum() < 6 and pale_pixels(bar, threshold).sum() < 8
 
     @staticmethod
-    def castle_hp_low(rgb):
-        """Return True when un-dimmed Castle HP bar (x=615..937, 50% at x=776) is below 50%."""
+    def castle_hp_low(rgb, threshold=50):
+        """Return True when Castle HP is below a user-selected percentage threshold."""
         if (rgb[8:28, 616:645].min(axis=2) > 175).mean() < 0.16:
             return False
-        mid_bar = rgb[10:25, 776:788]
-        red, _, blue = mid_bar.transpose(2, 0, 1)
+        boundary = round(616 + (937 - 616) * float(threshold) / 100)
+        sample = rgb[10:25, max(617, boundary - 3):min(937, boundary + 9)]
+        if sample.size == 0:
+            return False
+        red, _, blue = sample.transpose(2, 0, 1)
         return float(((red > 140) & (red - blue > 70)).mean()) < 0.15
 
     @staticmethod
@@ -796,7 +800,7 @@ class Vision:
                     ready=tuple(archers + heroes),
                     mimic=self.find_mimic(rgb),
                     smith_ready=self.smith_skill_ready(rgb),
-                    hp_low=self.castle_hp_low(rgb),
+                    hp_low=self.castle_hp_low(rgb, self.smith_hp_threshold),
                     boss=boss,
                 )
         return Screen("unknown")
@@ -1394,7 +1398,8 @@ def play(args, target, report, journal):
         boss_cast_slots=getattr(args, "boss_cast_slots", None),
     )
     cast_label = "auto" if cast_mode == "auto" else f"custom({format_cast_plan(player.cast_plan)})"
-    vision = Vision(True, skip_tier=skip_tier if is_wave_mode else 0)
+    vision = Vision(True, skip_tier=skip_tier if is_wave_mode else 0,
+                    smith_hp_threshold=args.smith_hp_threshold)
     prefix = "TAP" if args.tap else "PREVIEW"
     if args.video:
         frames = replay_frames(args.video)
@@ -1594,6 +1599,8 @@ def main():
                              "most the given number of times per battle ('inf' or a bare token = "
                              "unlimited, 0 = never); slots not listed never cast. "
                              "Requires --cast-mode custom")
+    parser.add_argument("--smith-hp-threshold", type=int, choices=range(1, 101), default=50,
+                        metavar="{1..100}", help="cast Smith when Castle HP falls below this percent (default: 50)")
     parser.add_argument("--boss-cast-slots", metavar="SLOTS",
                         help="ordered skill slots reserved for Boss fights, e.g. 'skill1,skill2'; "
                              "these skills are held until Boss appears and have first cast priority")
