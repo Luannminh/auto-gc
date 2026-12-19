@@ -110,6 +110,12 @@ class AutoGCGui:
         if not 1 <= smith_hp_threshold <= 100:
             raise ValueError("Ngưỡng máu Smith phải là số từ 1 đến 100.")
         command += ["--smith-hp-threshold", str(smith_hp_threshold)]
+        skip_close_cast_var = getattr(self, "skip_close_cast", None)
+        skip_close_cast = skip_close_cast_var.get().strip() if skip_close_cast_var else ""
+        if skip_close_cast:
+            if skip_close_cast not in {"archer1", "archer2", *(f"skill{i}" for i in range(1, 10))}:
+                raise ValueError("Ô skill cast sớm sau khi đóng bảng Skip không hợp lệ.")
+            command += ["--skip-close-cast", skip_close_cast]
         cast_mode = self.cast_mode.get() if getattr(self, "cast_mode", None) else "auto"
         if cast_mode not in ("auto", "custom"):
             raise ValueError("Chế độ cast skill phải là Tự động hoặc Tùy chỉnh.")
@@ -237,6 +243,7 @@ class AutoGCGui:
                     upgrade=_Value(str(config.get("upgrade", "Không nâng cấp"))),
                     hero_slot=_Value(str(config.get("hero_slot", "3"))),
                     smith_hp_threshold=_Value(str(config.get("smith_hp_threshold", 50))),
+                    skip_close_cast=_Value(str(config.get("skip_close_cast", ""))),
                     cast_mode=_Value(str(config.get("cast_mode", "auto"))),
                     boss_cast_enabled=_Value(bool(config.get("boss_cast_enabled", False))),
                     boss_cast_vars={token: _Value(bool((config.get("boss_cast", {}) or {}).get(token, False)))

@@ -864,6 +864,7 @@ class Player:
         cast_mode="auto",
         cast_plan=None,
         boss_cast_slots=None,
+        skip_close_cast=None,
     ):
         if mode in {"skip", "skip10", "skip20", "skip30"}:
             mode_tier = SKIP_GEM_THRESHOLD if mode == "skip" else int(mode[4:])
@@ -893,6 +894,10 @@ class Player:
         self._cast_battle_active = False
         self.mode = mode
         self.skip_waves = skip_tier
+        if skip_close_cast is not None and (type(skip_close_cast) is not int or not 0 <= skip_close_cast < len(SKILLS)):
+            raise ValueError("skip_close_cast must be a skill index from 0 to 10 or None")
+        self.skip_close_cast = skip_close_cast
+        self.skip_close_cast_pending = False
         self.humanize = humanize
         self.rng = rng if rng is not None else random.SystemRandom()
         self.report = report
@@ -1135,6 +1140,17 @@ class Player:
             self.report(time, "Unknown screen: waiting for the main screen or a battle")
             self.wait_notified = True
         if name == "battle":
+            if self.skip_close_cast_pending:
+                index = self.skip_close_cast
+                if index is not None and index in screen.ready and index not in self.skills_used:
+                    self.skip_close_cast_pending = False
+                    self.skills_used[index] = 0
+                    self.last_skill = time
+                    self._record_cast(index)
+                    label, x, _, y = SKILLS[index]
+                    return Action(f"cast {label} (after closing Wave Skip)", (x, y))
+                if index is None:
+                    self.skip_close_cast_pending = False
             if screen.mimic is not None and age >= 0.20:
                 if action := self.collect_mimic(time, screen.mimic):
                     self.observe_skill_bars(screen.ready, smith_ready=screen.smith_ready)
@@ -1212,6 +1228,8 @@ class Player:
         else:
             return None
         self.acted = True
+        if action.name == "close Wave Skip" and self.mode == "wave":
+            self.skip_close_cast_pending = True
         return action
 
     def interrupt_skill_frames(self):
@@ -1396,6 +1414,8 @@ def play(args, target, report, journal):
         cast_mode=cast_mode,
         cast_plan=getattr(args, "cast_plan", None) if cast_mode == "custom" else None,
         boss_cast_slots=getattr(args, "boss_cast_slots", None),
+        skip_close_cast=(CAST_SLOT_ALIASES[args.skip_close_cast]
+                         if getattr(args, "skip_close_cast", None) else None),
     )
     cast_label = "auto" if cast_mode == "auto" else f"custom({format_cast_plan(player.cast_plan)})"
     vision = Vision(True, skip_tier=skip_tier if is_wave_mode else 0,
@@ -1601,6 +1621,9 @@ def main():
                              "Requires --cast-mode custom")
     parser.add_argument("--smith-hp-threshold", type=int, choices=range(1, 101), default=50,
                         metavar="{1..100}", help="cast Smith when Castle HP falls below this percent (default: 50)")
+    parser.add_argument("--skip-close-cast", choices=CAST_SLOT_TOKENS, metavar="SLOT",
+                        help="cast this ready skill as soon as the Wave Skip dialog is closed; "
+                             "valid slots: archer1, archer2, skill1..skill9")
     parser.add_argument("--boss-cast-slots", metavar="SLOTS",
                         help="ordered skill slots reserved for Boss fights, e.g. 'skill1,skill2'; "
                              "these skills are held until Boss appears and have first cast priority")
