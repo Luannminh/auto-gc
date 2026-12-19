@@ -101,6 +101,15 @@ class AutoGCGui:
             command += ["--upgrade-hero", str(gems), "--hero-slot", self.hero_slot.get()]
         elif self.upgrade.get() == "Tháp":
             command += ["--upgrade-tower", str(gems)]
+        smith_threshold_var = getattr(self, "smith_hp_threshold", None)
+        smith_hp_threshold = smith_threshold_var.get() if smith_threshold_var else "50"
+        try:
+            smith_hp_threshold = int(smith_hp_threshold)
+        except (TypeError, ValueError):
+            raise ValueError("Ngưỡng máu Smith phải là số từ 1 đến 100.") from None
+        if not 1 <= smith_hp_threshold <= 100:
+            raise ValueError("Ngưỡng máu Smith phải là số từ 1 đến 100.")
+        command += ["--smith-hp-threshold", str(smith_hp_threshold)]
         cast_mode = self.cast_mode.get() if getattr(self, "cast_mode", None) else "auto"
         if cast_mode not in ("auto", "custom"):
             raise ValueError("Chế độ cast skill phải là Tự động hoặc Tùy chỉnh.")
@@ -227,6 +236,7 @@ class AutoGCGui:
                     humanize_enabled=_Value(bool(config.get("humanize", True))),
                     upgrade=_Value(str(config.get("upgrade", "Không nâng cấp"))),
                     hero_slot=_Value(str(config.get("hero_slot", "3"))),
+                    smith_hp_threshold=_Value(str(config.get("smith_hp_threshold", 50))),
                     cast_mode=_Value(str(config.get("cast_mode", "auto"))),
                     boss_cast_enabled=_Value(bool(config.get("boss_cast_enabled", False))),
                     boss_cast_vars={token: _Value(bool((config.get("boss_cast", {}) or {}).get(token, False)))
