@@ -257,7 +257,7 @@ SKIP_POINTS = {10: SKIP_10_POINT, 20: SKIP_20_POINT, 30: SKIP_30_POINT}
 SKIP_GEM_THRESHOLD = 30
 SKILL_CAST_INTERVAL = 0.20
 ADB_FRAME_INTERVAL = 0.18
-# Allow post-wave guild/ranking notices to clear before opening a Hero slot.
+# Allow post-wave guild/ranking notices to clear before opening an upgrade menu.
 WAVE_HERO_HOME_WAIT = 4.0
 SKIP_SLOTS = (
     (418, 522, 434, SKIP_10_POINT),
@@ -798,6 +798,7 @@ class Vision:
                 return Screen(
                     "battle",
                     ready=tuple(archers + heroes),
+                    gems=self.white_gems(rgb),
                     mimic=self.find_mimic(rgb),
                     smith_ready=self.smith_skill_ready(rgb),
                     hp_low=self.castle_hp_low(rgb, self.smith_hp_threshold),
@@ -920,6 +921,7 @@ class Player:
         self.gold_before = None
         self.after_victory = False
         self.wave_hero_wait_pending = False
+        self.wave_tower_wait_pending = False
         self.skills_used = {}
         self.last_skill = float("-inf")
         self.last_mimic = float("-inf")
@@ -1032,9 +1034,26 @@ class Player:
             self.ad_warned = True
         return None
 
+    def _tower_wave_pending(self):
+        return (
+            self.mode == "wave"
+            and self.wave_tower_wait_pending
+            and self.tower is not None
+            and self.tower.target == "tower"
+        )
+
     def feed(self, time, screen):
-        if screen.name == "gold" and not self.watch_ads:
+        tower_wave_pending = self._tower_wave_pending()
+        tower_upgrade_priority = self.tower is not None and self.tower.target == "tower" and (
+            self.tower.active
+            or (tower_wave_pending and screen.gems is not None
+                and screen.gems >= self.tower.gem_threshold)
+        )
+        if screen.name == "gold" and (
+                not self.watch_ads or (self.ad is None and tower_upgrade_priority)):
             # The inline offer leaves the home controls and tower slots available.
+            # A tower upgrade earned during the wave also takes priority over
+            # opening the offer's gold ad, so upgrading never requires an ad.
             screen = replace(screen, name="home")
         name = screen.name
         if name != "battle" or self.ad is not None or self.paused:
@@ -1056,6 +1075,8 @@ class Player:
             if name == "battle" and not self._cast_battle_active:
                 self._cast_battle_active = True
                 self.cast_counts.clear()
+                # A new wave must not inherit the previous wave's upgrade arm.
+                self.wave_tower_wait_pending = False
             elif name in {"victory", "defeat", "home", "gold"}:
                 self._cast_battle_active = False
                 self.cast_counts.clear()
@@ -1084,14 +1105,23 @@ class Player:
             self.paused = False
         if name == "defeat" and self.mode == "wave":
             self.mode = "replay"
+            self.wave_tower_wait_pending = False
             self.report(time, "Castle HP reached zero: switched to Replay")
         if name == "victory":
             self.skills_used.clear()
             self.after_victory = self.watch_ads
         elif name == "battle":
             self.after_victory = False
-            if self.mode == "wave" and self.tower is not None and self.tower.target == "hero":
-                self.wave_hero_wait_pending = True
+            if self.mode == "wave" and self.tower is not None:
+                if self.tower.target == "hero":
+                    self.wave_hero_wait_pending = True
+                elif self.tower.target == "tower" and screen.gems is not None:
+                    # The battle HUD carries the same white-gem counter as Home.
+                    # Once a verified reading reaches the milestone, keep the arm
+                    # for this wave; Home verifies the balance again before opening
+                    # the menu. Unreadable frames never erase the reading.
+                    if screen.gems >= self.tower.gem_threshold:
+                        self.wave_tower_wait_pending = True
         if name in {"home", "gold", "battle"} and screen.mimic is None:
             self.mimic_taps = 0
         if name in {"home", "battle"} and age >= 0.45:
@@ -1111,8 +1141,18 @@ class Player:
             self.skip_offer = True
             self.acted = True
             return Action("open gold ad (GET)", screen.point)
-        if (name == "home" and self.mode == "wave" and self.wave_hero_wait_pending
-                and self.tower is not None and self.tower.target == "hero"):
+        wave_hero_pending = (
+            name == "home" and self.mode == "wave" and self.wave_hero_wait_pending
+            and self.tower is not None and self.tower.target == "hero"
+        )
+        wave_tower_pending = name == "home" and self._tower_wave_pending()
+        if (wave_tower_pending and screen.gems is not None
+                and screen.gems < self.tower.gem_threshold):
+            # A later verified reading can show that the gems were spent; do not
+            # keep the wave paused or open an upgrade menu that cannot be funded.
+            self.wave_tower_wait_pending = False
+            wave_tower_pending = False
+        if wave_hero_pending or wave_tower_pending:
             # Observe without starting the upgrade; if a reading just changed,
             # allow it to stabilize before releasing the normal home actions.
             if not self.tower.active:
@@ -1121,7 +1161,10 @@ class Player:
                     return None
             if age < WAVE_HERO_HOME_WAIT:
                 return None
-            self.wave_hero_wait_pending = False
+            if wave_hero_pending:
+                self.wave_hero_wait_pending = False
+            if wave_tower_pending:
+                self.wave_tower_wait_pending = False
         if self.tower is not None and name in {"home", "tower", "castles", "unknown"}:
             try:
                 handled, action = self.tower.feed(time, screen)
