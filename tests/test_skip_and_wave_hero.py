@@ -1,4 +1,4 @@
-"""Tests for Skip selection and post-wave Hero upgrade timing."""
+"""Tests for Skip selection and post-wave Hero/Tower upgrade timing."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -73,13 +73,18 @@ class SkipSelectionTests(unittest.TestCase):
         action = player.feed(2.1, Screen("skip", (888, 216), gems=9))
         self.assertEqual(action.name, "close Wave Skip")
 
-    def test_skip_disabled_or_replay_still_closes(self):
-        for mode, skip in (("wave", False), ("replay", 10)):
-            with self.subTest(mode=mode):
-                player = Player(mode, lambda *args: None, skip_waves=skip)
-                offer = Screen("skip", (888, 216), gems=100, skip_options=((10, (469, 365)),))
-                player.feed(0, offer)
-                self.assertEqual(player.feed(0.3, offer).name, "close Wave Skip")
+    def test_normal_wave_closes_skip_immediately_but_replay_keeps_delay(self):
+        for humanize in (False, True):
+            with self.subTest(mode="wave", humanize=humanize):
+                player = Player("wave", lambda *args: None, humanize=humanize)
+                offer = Screen("skip", (888, 216), gems=100)
+                action = player.feed(0, offer)
+                self.assertEqual(action.name, "close Wave Skip")
+                self.assertIsNone(player.feed(0.3, offer))  # do not double close
+        player = Player("replay", lambda *args: None, skip_waves=10)
+        offer = Screen("skip", (888, 216), gems=100, skip_options=((10, (469, 365)),))
+        self.assertIsNone(player.feed(0, offer))
+        self.assertEqual(player.feed(0.3, offer).name, "close Wave Skip")
 
     def test_selected_skill_casts_immediately_after_closing_skip_dialog(self):
         from autoplay import CAST_SLOT_ALIASES
@@ -89,12 +94,22 @@ class SkipSelectionTests(unittest.TestCase):
                 player = Player("wave", lambda *args: None, skip_close_cast=index)
                 offer = Screen("skip", (888, 216), gems=100,
                                skip_options=((10, (469, 365)),))
-                player.feed(0, offer)
-                self.assertEqual(player.feed(0.3, offer).name, "close Wave Skip")
-                self.assertIsNone(player.feed(0.31, Screen("battle", ready=())))
-                action = player.feed(0.32, Screen("battle", ready=(index,)))
+                close_action = player.feed(0, offer)
+                self.assertEqual(close_action.name, "close Wave Skip")
+                self.assertIsNone(player.feed(0.01, Screen("battle", ready=())))
+                action = player.feed(0.02, Screen("battle", ready=(index,)))
                 self.assertIn("after closing Wave Skip", action.name)
                 self.assertEqual(action.point, (autoplay.SKILLS[index][1], autoplay.SKILLS[index][3]))
+
+    def test_selected_skill_casts_on_first_battle_frame_after_skip_closes(self):
+        from autoplay import CAST_SLOT_ALIASES
+        index = CAST_SLOT_ALIASES["skill1"]
+        player = Player("wave", lambda *args: None, skip_close_cast=index)
+        offer = Screen("skip", (888, 216), gems=100)
+        self.assertEqual(player.feed(0, offer).name, "close Wave Skip")
+        action = player.feed(0.01, Screen("battle", ready=(index,)))
+        self.assertIn("after closing Wave Skip", action.name)
+        self.assertEqual(action.point, (autoplay.SKILLS[index][1], autoplay.SKILLS[index][3]))
 
     def test_no_selected_skill_keeps_normal_entry_delay(self):
         player = Player("wave", lambda *args: None)
@@ -194,6 +209,74 @@ class WaveHeroWaitTests(unittest.TestCase):
         plain.feed(0, Screen("battle"))
         plain.feed(1, home)
         self.assertEqual(plain.feed(1.9, home).name, "start next Battle")
+
+
+class WaveTowerWaitTests(unittest.TestCase):
+    def player(self, *, watch_ads=False, threshold=50):
+        upgrade = TowerUpgrade(lambda *args: None, target="tower", gem_threshold=threshold)
+        return Player("wave", lambda *args: None, tower=upgrade, watch_ads=watch_ads)
+
+    def test_in_battle_threshold_arms_upgrade_after_wave_without_ad(self):
+        player = self.player(watch_ads=True)
+        player.feed(0, Screen("battle", gems=50))
+        self.assertTrue(player.wave_tower_wait_pending)
+        home = Screen("home", gems=50, layout="castle")
+        self.assertIsNone(player.feed(1, home))
+        self.assertIsNone(player.feed(1 + WAVE_HERO_HOME_WAIT - 0.01, home))
+        action = player.feed(1 + WAVE_HERO_HOME_WAIT, home)
+        self.assertEqual((action.name, action.point), ("open Castle tower", (380, 366)))
+        self.assertIsNone(player.ad)
+
+    def test_gold_offer_does_not_force_ad_before_earned_tower_upgrade(self):
+        player = self.player(watch_ads=True)
+        player.feed(0, Screen("battle", gems=100))
+        gold = Screen("gold", (626, 649), gems=100, layout="castle")
+        self.assertIsNone(player.feed(1, gold))
+        self.assertEqual(player.screen, "home")
+        self.assertIsNone(player.ad)
+        action = player.feed(1 + WAVE_HERO_HOME_WAIT, gold)
+        self.assertEqual(action.name, "open Castle tower")
+        self.assertIsNone(player.ad)
+
+    def test_below_threshold_does_not_arm_tower_upgrade(self):
+        player = self.player(threshold=50)
+        player.feed(0, Screen("battle", gems=49))
+        self.assertFalse(player.wave_tower_wait_pending)
+
+    def test_unreadable_frame_keeps_verified_in_battle_reading(self):
+        player = self.player()
+        player.feed(0, Screen("battle", gems=60))
+        player.feed(0.2, Screen("battle", gems=None))
+        self.assertTrue(player.wave_tower_wait_pending)
+
+    def test_verified_insufficient_home_reading_cancels_armed_upgrade(self):
+        player = self.player()
+        player.feed(0, Screen("battle", gems=100))
+        home = Screen("home", gems=49, layout="castle")
+        self.assertIsNone(player.feed(1, home))
+        action = player.feed(1.9, home)
+        self.assertEqual(action.name, "start next Battle")
+        self.assertFalse(player.wave_tower_wait_pending)
+
+    def test_lower_later_battle_reading_does_not_clear_armed_wave(self):
+        player = self.player()
+        player.feed(0, Screen("battle", gems=60))
+        player.feed(0.2, Screen("battle", gems=40))
+        self.assertTrue(player.wave_tower_wait_pending)
+
+
+class BattleGemVisionTests(unittest.TestCase):
+    def test_battle_screen_reads_white_gem_counter(self):
+        vision = Vision()
+        rgb = np.asarray(
+            Image.open(Path(__file__).parent / "fixtures" / "battle_wave_adb.png").convert("RGB"),
+            dtype=np.int16,
+        )
+        with patch.object(vision, "white_gems", return_value=75) as read_gems:
+            screen = vision._classify_game_screen(rgb)
+        self.assertEqual(screen.name, "battle")
+        self.assertEqual(screen.gems, 75)
+        read_gems.assert_called_once_with(rgb)
 
 
 if __name__ == "__main__":
