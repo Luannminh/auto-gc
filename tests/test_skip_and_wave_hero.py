@@ -73,13 +73,18 @@ class SkipSelectionTests(unittest.TestCase):
         action = player.feed(2.1, Screen("skip", (888, 216), gems=9))
         self.assertEqual(action.name, "close Wave Skip")
 
-    def test_skip_disabled_or_replay_still_closes(self):
-        for mode, skip in (("wave", False), ("replay", 10)):
-            with self.subTest(mode=mode):
-                player = Player(mode, lambda *args: None, skip_waves=skip)
-                offer = Screen("skip", (888, 216), gems=100, skip_options=((10, (469, 365)),))
-                player.feed(0, offer)
-                self.assertEqual(player.feed(0.3, offer).name, "close Wave Skip")
+    def test_normal_wave_closes_skip_immediately_but_replay_keeps_delay(self):
+        for humanize in (False, True):
+            with self.subTest(mode="wave", humanize=humanize):
+                player = Player("wave", lambda *args: None, humanize=humanize)
+                offer = Screen("skip", (888, 216), gems=100)
+                action = player.feed(0, offer)
+                self.assertEqual(action.name, "close Wave Skip")
+                self.assertIsNone(player.feed(0.3, offer))  # do not double close
+        player = Player("replay", lambda *args: None, skip_waves=10)
+        offer = Screen("skip", (888, 216), gems=100, skip_options=((10, (469, 365)),))
+        self.assertIsNone(player.feed(0, offer))
+        self.assertEqual(player.feed(0.3, offer).name, "close Wave Skip")
 
     def test_selected_skill_casts_immediately_after_closing_skip_dialog(self):
         from autoplay import CAST_SLOT_ALIASES
@@ -89,12 +94,22 @@ class SkipSelectionTests(unittest.TestCase):
                 player = Player("wave", lambda *args: None, skip_close_cast=index)
                 offer = Screen("skip", (888, 216), gems=100,
                                skip_options=((10, (469, 365)),))
-                player.feed(0, offer)
-                self.assertEqual(player.feed(0.3, offer).name, "close Wave Skip")
-                self.assertIsNone(player.feed(0.31, Screen("battle", ready=())))
-                action = player.feed(0.32, Screen("battle", ready=(index,)))
+                close_action = player.feed(0, offer)
+                self.assertEqual(close_action.name, "close Wave Skip")
+                self.assertIsNone(player.feed(0.01, Screen("battle", ready=())))
+                action = player.feed(0.02, Screen("battle", ready=(index,)))
                 self.assertIn("after closing Wave Skip", action.name)
                 self.assertEqual(action.point, (autoplay.SKILLS[index][1], autoplay.SKILLS[index][3]))
+
+    def test_selected_skill_casts_on_first_battle_frame_after_skip_closes(self):
+        from autoplay import CAST_SLOT_ALIASES
+        index = CAST_SLOT_ALIASES["skill1"]
+        player = Player("wave", lambda *args: None, skip_close_cast=index)
+        offer = Screen("skip", (888, 216), gems=100)
+        self.assertEqual(player.feed(0, offer).name, "close Wave Skip")
+        action = player.feed(0.01, Screen("battle", ready=(index,)))
+        self.assertIn("after closing Wave Skip", action.name)
+        self.assertEqual(action.point, (autoplay.SKILLS[index][1], autoplay.SKILLS[index][3]))
 
     def test_no_selected_skill_keeps_normal_entry_delay(self):
         player = Player("wave", lambda *args: None)

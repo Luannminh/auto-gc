@@ -1218,9 +1218,10 @@ class Player:
             )
         if self.acted:
             return None
-        # The offer's own countdown is short: a verified requested tier should
-        # be tapped on the first frame, not after the ordinary menu delay.
-        urgent_skip = name == "skip" and self.skip_waves and self.mode == "wave"
+        # Wave mode dismisses Skip on the first detected frame. Skip mode keeps
+        # its fast path for a verified requested tier; other screens retain the
+        # ordinary menu delay.
+        urgent_skip = name == "skip" and self.mode == "wave"
         if age < self.menu_delay and not urgent_skip:
             return None
         if name == "skip":
