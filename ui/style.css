@@ -7,3 +7,10 @@ select,input:not([type=checkbox]){width:100%;height:39px;padding:0 14px;border-r
 ::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-thumb{background:rgba(118,106,154,.28);border-radius:99px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background-color:rgba(118,106,154,.48)}
 @media(max-width:1050px){.app-shell{width:calc(100% - 28px);margin:14px auto;padding:20px}.main-grid{grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:14px}.sidebar{max-height:calc(100vh - 155px)}}@media(max-width:780px){.app-shell{width:calc(100% - 16px);margin:8px auto;padding:16px;border-radius:22px}.main-grid{grid-template-columns:1fr}.sidebar{max-height:none;overflow:visible;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}.workspace{min-width:0}.topbar{padding-bottom:14px}.brand h1{font-size:18px}.brand h1 span{display:block;margin:2px 0 0;font-size:12px}.top-actions{gap:7px}.status-pill{font-size:10px;padding:8px 10px}.glass-card{padding:16px}.instance-list{grid-template-columns:1fr 1fr}}@media(max-width:520px){.top-actions .window-dot{display:none}.instance-list{grid-template-columns:1fr}.welcome-row{align-items:flex-start}.welcome-row h2{font-size:18px}.button{padding:9px 12px}.log-output{height:190px}.sidebar{grid-template-columns:1fr}.two-fields{gap:8px}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.app-shell{background:rgba(255,255,255,.86)}.glass-card,.instance-card{background:rgba(255,255,255,.88)}}
+.boss-hold-row{margin:9px 0 0;padding:6px 10px;background:rgba(255,255,255,.45)}
+.boss-hold-row .switch-row{padding:4px 0}
+.save-state{display:flex;align-items:center;gap:6px;margin-top:13px;font-size:9px;color:#8f8a99}
+.save-state:before{content:"";width:5px;height:5px;border-radius:50%;background:#42d9be;box-shadow:0 0 0 3px rgba(66,217,190,.18)}
+.save-state.saving:before{background:#f2b544;box-shadow:0 0 0 3px rgba(242,181,68,.18)}
+.save-state.error{color:#c0524b}
+.save-state.error:before{background:#e0645c}

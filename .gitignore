@@ -5,3 +5,5 @@ build/
 dist/
 *.spec
 logs/gui.log
+.autogc-settings.json
+.autogc-settings.json.tmp
