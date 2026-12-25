@@ -293,6 +293,15 @@ class BossOnlyHeroSlotTests(unittest.TestCase):
                 self.assertEqual(action.name, "cast skill 9")
                 self.assertEqual(action.point, (453, 370))
 
+    def test_hold_can_be_released_in_every_auto_mode(self):
+        """"Slot 9 not reserved for the Boss" must cast in every auto mode."""
+        for mode in ("wave", "replay", "skip", "skip10", "skip20", "skip30"):
+            with self.subTest(mode=mode):
+                player = Player(mode, lambda *args: None, watch_ads=False, boss_only_slot9=False)
+                action = player.cast(0, (BOSS_ONLY_SKILL_INDEX,), boss=False)
+                self.assertEqual(action.name, "cast skill 9")
+                self.assertEqual(action.point, (453, 370))
+
     def test_other_skills_cast_normally_while_slot12_waits(self):
         player = self.make_player()
         ready = (0, 1, 2, BOSS_ONLY_SKILL_INDEX)

@@ -43,6 +43,16 @@ Giao diện cho phép quét/làm mới danh sách instance, chọn `HD-Player.ex
 
 Mặc định giao diện chạy ở chế độ **xem trước**, không gửi thao tác chạm. Chỉ bật **Gửi thao tác chạm thật** khi đã mở Grow Castle và muốn AutoGC điều khiển game; giao diện sẽ hỏi xác nhận trước khi bắt đầu.
 
+### Thiết lập được lưu tự động
+
+Mọi thay đổi trong **Cấu hình AutoGC** (chế độ chơi, thời gian, nâng cấp, ngưỡng máu Smith, ô cast sau khi đóng bảng Skip, cast tùy chỉnh, ưu tiên Boss, và cờ **Giữ Skill 9 cho Boss**) được ghi ngay vào `.autogc-settings.json` nằm cạnh `gui.py` (hoặc cạnh `AutoGC.exe` khi đã đóng gói), nên **lần mở sau giao diện tự khôi phục đúng những gì bạn đặt** — không cần lưu lại thủ công:
+
+- Mỗi instance giữ cấu hình riêng theo mã instance; giao diện tự chọn lại instance bạn chỉnh gần nhất.
+- Đường dẫn **HD-Player.exe** đã chọn bằng nút `⌕` cũng được lưu lại, lần sau mở không phải dò lại.
+- Cấu hình vừa dùng trở thành **mặc định cho instance mới** (kể cả instance chưa từng xuất hiện trong danh sách).
+- Dòng trạng thái dưới panel ghi **Đã lưu thiết lập · <giờ>** mỗi lần ghi thành công; nếu thư mục cài đặt chỉ đọc, tool tự lùi về `%USERPROFILE%\.autogc-settings.json` và báo lỗi ngay trên panel nếu vẫn không ghi được.
+- Muốn quay về mặc định gốc: đóng AutoGC rồi xóa `.autogc-settings.json`. File này có thể sửa tay bằng editor (JSON, giữ nguyên tên khóa).
+
 ## 3. Chạy thử trên video
 
 ```powershell
@@ -204,7 +214,12 @@ Nếu các cốc đã dừng nhưng không nhận diện được đáp án đá
 - **Tự cast Smith theo ngưỡng máu tùy chọn**: mặc định cast khi Castle HP `< 50%`; có thể chọn từ `1–100%` trong cấu hình riêng từng instance ở GUI (mục **Smith cast khi máu lâu đài dưới (%)**) hoặc dùng `--smith-hp-threshold 35` trên CLI. Tool theo dõi thanh hồi chiêu ô Hero hàng trên cùng ở giữa `(373, 92)` và chỉ ưu tiên bấm Smith khi máu thấp hơn ngưỡng đã chọn.
 - **Cast Hero**: ưu tiên **Smith (`HP < 50%`) → Archer 1 → Archer 2**, rồi mỗi lượt duyệt lại Hero **1..9** (trái sang phải, trên xuống dưới), chọn một Hero sẵn sàng chưa bị khóa. Nhận diện thanh hồi từ chính khung hình hiện tại; chỉ mở khóa sau 2 khung hình trận liên tiếp thấy thanh chưa đầy, hoặc khi thắng/bắt đầu trận mới. Trận cần ổn định tối thiểu **`0.45s`** (riêng **ô Hero 4** là **`0.25s`** nếu được phép cast), khoảng cách giữa các skill ít nhất **`0.20s`**, chu kỳ chụp ADB mục tiêu **`0.18s`**. Nhịp thực tế có thể chậm hơn do thời gian chụp, xử lý ảnh và ADB. Bỏ qua khung hình có tỉ lệ lệch 16:9 quá 3% và tạm dừng cast khi quảng cáo, CAPTCHA hoặc menu đang mở.
 - **Ô Hero 4 cast sớm hơn `0.20s` lúc mới vào trận**: ô Hero số **4** (hàng đầu bên trái trong lâu đài, `(293, 184)` trong trận — log `cast skill 1`) được phép cast ngay khi màn hình trận ổn định **`0.25s`** nếu thanh hồi đã đầy (và còn lượt trong chế độ tùy chỉnh), sớm hơn `0.20s` so với mức `0.45s` của các chiêu khác. Trong khoảng `0.25s–0.45s` chỉ ô 4 được bấm (vẫn ưu tiên nhặt rương Mimic và giữ khoảng cách tối thiểu `0.20s` sau cú bấm trước); Smith, Archer và các ô Hero khác vẫn chờ đủ `0.45s` và giữ nguyên thứ tự ưu tiên từ `0.45s` trở đi. Nếu ô 4 chưa hồi chiêu hoặc không được chọn, các chiêu khác vẫn bắt đầu bình thường ở `0.45s`.
-- **Ô Hero 12 chỉ cast khi có Boss trong chế độ cast tự động**: với `--cast-mode auto` (mặc định), bất kể chế độ chơi `wave`, `replay`, `skip` / `skip10` / `skip20` / `skip30`, ô Hero số **12** (góc dưới bên phải, `(453, 370)` trong trận — log `cast skill 9`) được giữ chiêu, không bấm khi trận thường. Chỉ khi thanh máu **BOSS** xuất hiện trên khung hình, tool mới cast ô này nếu thanh hồi đã đầy; Boss chết (thanh máu biến mất) thì lại giữ chiêu như cũ. Trong **cast tùy chỉnh**, nếu chọn rõ ô 12 thì ô này cast được cả khi không có Boss.
+- **Ô Hero 12 (Skill 9) chỉ cast khi có Boss khi bạn chọn giữ**: với `--cast-mode auto` (mặc định), bất kể chế độ chơi `wave`, `replay`, `skip` / `skip10` / `skip20` / `skip30`, ô Hero số **12** (góc dưới bên phải, `(453, 370)` trong trận — log `cast skill 9`) mặc định được giữ chiêu và chỉ bấm khi thanh máu **BOSS** xuất hiện. Cách giữ chiêu này là **tùy chọn**, không còn bị ép khi bạn đã tự chọn ô dành cho Boss:
+  - Bật công tắc **Giữ Skill 9 (ô 12) chỉ để dành cho Boss** trong cấu hình instance (hoặc `--boss-only-slot9` trên CLI) để giữ chiêu như cũ.
+  - Tắt công tắc đó (mặc định trong GUI, hoặc `--no-boss-only-slot9`) ⇒ ô 9 cast **bình thường như mọi skill**, đúng như khi ô này không được chọn trong lưới **Ưu tiên cast khi gặp Boss**.
+  - Chỉ cần chọn ô **Skill 9** trong lưới **Ưu tiên cast khi gặp Boss** (hoặc liệt kê `skill9` trong `--boss-cast-slots`) nếu muốn giữ chiêu chờ Boss; các ô còn lại vẫn cast bình thường.
+  - Trong **cast tùy chỉnh**, nếu chọn rõ ô 12 thì ô này cast được cả khi không có Boss (như trước).
+  - Log khởi chạy in rõ cấu hình đang dùng: `cast=auto boss=skill9` (giữ ô 9 cho Boss) hay `cast=auto` / `cast=auto boss=skill1` (ô 9 cast bình thường).
 - **Mặc định bật `--humanize` khi chạy `--tap`** (có thể tắt bằng `--no-humanize`):
   - Riêng Hero dùng `adb shell input tap` đúng tâm ô sau khi kiểm tra lại game đang ở foreground, kể cả khi bật `--humanize`. Trong chế độ xem trước, log có dạng `PREVIEW cast skill 1 (293, 184)`.
   - Smith, Archer và Wave Skip giữ chạm nhanh **`35–60ms`** kèm lệch tọa độ; các nút ngoài trận, nâng cấp, quảng cáo và CAPTCHA giữ chạm tự nhiên (`46–162ms`), độ trượt vi mô (`0–2px`), biến thiên nhịp phản xạ ngoài trận và tự nghỉ ngắn vài giây ở màn chính sau mỗi `18–32` trận.
@@ -216,7 +231,7 @@ Dùng `--cast-mode custom --cast-plan 'archer1=3,skill1=2,hero12=inf'` để **c
 
 ### Ưu tiên skill riêng khi gặp Boss
 
-Dùng **Ưu tiên cast khi gặp Boss** trong cấu hình từng instance để chọn một hoặc nhiều ô skill. Các ô được chọn sẽ bị giữ lại khi chưa thấy thanh máu `BOSS`; khi Boss xuất hiện, skill sẵn sàng đầu tiên theo thứ tự lựa chọn sẽ được cast **trước skill thường và cả Smith khẩn cấp**. Các skill không chọn vẫn giữ hành vi cast bình thường. Tính năng độc lập với `--cast-mode custom` và được bật tắt riêng theo cấu hình instance trong giao diện.
+Dùng **Ưu tiên cast khi gặp Boss** trong cấu hình từng instance để chọn một hoặc nhiều ô skill. Các ô được chọn sẽ bị giữ lại khi chưa thấy thanh máu `BOSS`; khi Boss xuất hiện, skill sẵn sàng đầu tiên theo thứ tự lựa chọn sẽ được cast **trước skill thường và cả Smith khẩn cấp**. Các skill không chọn vẫn giữ hành vi cast bình thường — kể cả **Skill 9 / ô 12**, trước đây luôn bị giữ chờ Boss. Nói cách khác, danh sách này là câu trả lời duy nhất cho câu hỏi "ô nào chờ Boss": ô không nằm trong danh sách thì cast ngay khi hồi xong. Tính năng độc lập với `--cast-mode custom` và được bật tắt riêng theo cấu hình instance trong giao diện.
 
 CLI tương đương: `--boss-cast-slots 'skill2,skill1'` (nhận cả `archer1`, `archer2`, `skill1..skill9` và alias `hero4..hero12`). Ví dụ:
 
@@ -225,6 +240,8 @@ CLI tương đương: `--boss-cast-slots 'skill2,skill1'` (nhận cả `archer1`
 ```
 
 Nếu chọn nhiều ô, thứ tự trong `--boss-cast-slots` là thứ tự ưu tiên; GUI dùng thứ tự hiển thị trong lưới skill.
+
+Khi đã truyền `--boss-cast-slots`, chỉ các ô trong danh sách bị giữ chờ Boss; **Skill 9 (ô 12)** cast bình thường nếu không được liệt kê. Muốn giữ cả ô 9 ngoài danh sách, thêm `--boss-only-slot9`; muốn chắc chắn ô 9 không chờ Boss trong mọi trường hợp, dùng `--no-boss-only-slot9`.
 
 | Tên ô trong `--cast-plan` | Vị trí trong trận | Tên tương đương |
 | --- | --- | --- |

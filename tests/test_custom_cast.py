@@ -76,6 +76,35 @@ class BossCastPriorityTests(unittest.TestCase):
         self.assertEqual(player.cast(0.2, (0, 1, 3), boss=True, smith_ready=True, hp_low=True).name,
                          "cast skill 2")
 
+    def test_unlisted_slot9_casts_without_boss_when_boss_priority_is_on(self):
+        """The old bug: slot 9 stayed Boss-only although it was not reserved."""
+        player = Player("wave", lambda *args: None, watch_ads=False,
+                        boss_cast_slots="skill2,archer1")
+        self.assertFalse(player.boss_only_slot9)
+        # Archer 1 and skill 2 are reserved; skill 9 was not, so it casts first.
+        ready = (0, 3, 10)
+        self.assertEqual(player.cast(0, ready, boss=False).name, "cast skill 9")
+
+    def test_boss_hold_can_be_turned_off_explicitly(self):
+        player = Player("wave", lambda *args: None, watch_ads=False, boss_only_slot9=False)
+        self.assertEqual(player.cast(0, (10,), boss=False).name, "cast skill 9")
+
+    def test_boss_hold_can_be_kept_explicitly_with_a_boss_list(self):
+        player = Player("wave", lambda *args: None, watch_ads=False,
+                        boss_cast_slots="skill1", boss_only_slot9=True)
+        self.assertIsNone(player.cast(0, (10,), boss=False))
+        self.assertEqual(player.cast(0.2, (10,), boss=True).name, "cast skill 9")
+
+    def test_default_hold_survives_without_any_boss_configuration(self):
+        player = Player("wave", lambda *args: None, watch_ads=False)
+        self.assertTrue(player.boss_only_slot9)
+        self.assertIsNone(player.cast(0, (10,), boss=False))
+
+    def test_reserved_slot9_still_waits_for_boss(self):
+        player = Player("wave", lambda *args: None, watch_ads=False, boss_cast_slots="skill9")
+        self.assertIsNone(player.cast(0, (10,), boss=False))
+        self.assertEqual(player.cast(0.2, (10,), boss=True).name, "cast skill 9")
+
     def test_boss_slots_work_alongside_custom_plan(self):
         player = Player("wave", lambda *args: None, watch_ads=False,
                         cast_mode="custom", cast_plan="archer2=1",

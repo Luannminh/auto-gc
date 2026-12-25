@@ -1,8 +1,10 @@
 """pywebview desktop shell for AutoGC; the automation backend remains autoplay.py."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
+import json
 import os
 import queue
 import subprocess
@@ -14,6 +16,48 @@ import emulator
 
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 CAST_GUI_SLOTS = (("archer1", "Archer 1"), ("archer2", "Archer 2"), *((f"skill{idx}", f"Skill {idx} · ô {idx + 3}") for idx in range(1, 10)))
+# Settings survive a restart: the GUI restores the configuration of every
+# instance it has seen and uses the last one as the default for new instances.
+SETTINGS_FILENAME = ".autogc-settings.json"
+SETTINGS_VERSION = 1
+CONFIG_TEXT_KEYS = ("mode", "seconds", "upgrade", "upgrade_gems", "hero_slot",
+                    "smith_hp_threshold", "skip_close_cast", "cast_mode")
+CONFIG_FLAG_KEYS = ("tap", "captcha", "ads", "humanize", "boss_cast_enabled", "boss_only_slot9")
+
+
+def _as_flag(value):
+    """Coerce a stored/JSON flag to bool without turning 'false' into True."""
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return bool(value)
+
+
+def clean_config(config):
+    """Keep only known AutoGC keys so an older or hand-edited file stays usable."""
+    if not isinstance(config, Mapping):
+        return {}
+    clean = {}
+    for key in CONFIG_TEXT_KEYS:
+        if key in config and config[key] is not None:
+            clean[key] = str(config[key])
+    for key in CONFIG_FLAG_KEYS:
+        if key in config:
+            clean[key] = _as_flag(config[key])
+    boss_cast = config.get("boss_cast")
+    if isinstance(boss_cast, Mapping):
+        clean["boss_cast"] = {token: _as_flag(boss_cast.get(token, False)) for token, _label in CAST_GUI_SLOTS}
+    cast = config.get("cast")
+    if isinstance(cast, Mapping):
+        slots = {}
+        for token, _label in CAST_GUI_SLOTS:
+            entry = cast.get(token)
+            if isinstance(entry, Mapping):
+                slots[token] = {"enabled": _as_flag(entry.get("enabled", False)),
+                                "count": str(entry.get("count", "∞") or "∞")}
+            elif isinstance(entry, bool):
+                slots[token] = {"enabled": entry, "count": "∞"}
+        clean["cast"] = slots
+    return clean
 
 
 class _Value:
@@ -26,7 +70,7 @@ class _Value:
 
 class AutoGCGui:
     """Python API exposed to the browser UI through pywebview."""
-    def __init__(self):
+    def __init__(self, settings_path=None):
         self.conf_path = None
         self.adb_path = None
         self.player_path = None
@@ -35,9 +79,120 @@ class AutoGCGui:
         self.lock = threading.RLock()
         self._window = None  # private: prevent pywebview API introspecting the native Window object
         self.instances = []
+        self.settings_path = Path(settings_path) if settings_path else (ROOT / SETTINGS_FILENAME)
+        saved_player = self._read_settings().get("player_path")
+        self.player_path = Path(saved_player) if saved_player else None
 
     def _selected_key(self):
         return ""
+
+    # ---------------------------------------------------------------- settings
+    def _settings_file(self):
+        return Path(getattr(self, "settings_path", None) or (ROOT / SETTINGS_FILENAME))
+
+    def _read_settings(self):
+        """Load the saved settings document, tolerating a missing or broken file."""
+        document = {}
+        try:
+            document = json.loads(self._settings_file().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            document = {}
+        if not isinstance(document, Mapping):
+            document = {}
+        raw_instances = document.get("instances")
+        instances = {}
+        if isinstance(raw_instances, Mapping):
+            for key, value in raw_instances.items():
+                if isinstance(value, Mapping):
+                    instances[str(key)] = clean_config(value)
+        return {
+            "version": SETTINGS_VERSION,
+            "instances": instances,
+            "defaults": clean_config(document.get("defaults")),
+            "last_key": str(document.get("last_key") or ""),
+            "player_path": str(document.get("player_path") or ""),
+        }
+
+    def _write_settings(self, document):
+        """Write the settings atomically; fall back to the home folder if read-only."""
+        payload = json.dumps(document, ensure_ascii=False, indent=2)
+        candidates = [self._settings_file(), Path.home() / SETTINGS_FILENAME]
+        last_error = None
+        for path in candidates:
+            temporary = path.with_name(path.name + ".tmp")
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                temporary.write_text(payload, encoding="utf-8")
+                os.replace(temporary, path)
+            except OSError as exc:
+                last_error = exc
+                try:
+                    temporary.unlink()
+                except OSError:
+                    pass
+                continue
+            self.settings_path = path
+            return path
+        raise last_error
+
+    def _remember_config(self, key, config):
+        """Persist one instance configuration; never let a write error stop a run."""
+        key = str(key or "")
+        if not key:
+            return
+        cleaned = clean_config(config)
+        try:
+            with self.lock:
+                document = self._read_settings()
+                document["instances"][key] = cleaned
+                document["defaults"] = cleaned
+                document["last_key"] = key
+                self._write_settings(document)
+        except OSError as exc:
+            self.events.put({"type": "log", "message": f"Không lưu được thiết lập: {exc}"})
+
+    def _remember_player_path(self, path):
+        """Keep the chosen HD-Player.exe so the next launch can open BlueStacks."""
+        self.player_path = Path(path)
+        try:
+            with self.lock:
+                document = self._read_settings()
+                document["player_path"] = str(path)
+                self._write_settings(document)
+        except OSError as exc:
+            self.events.put({"type": "log", "message": f"Không lưu được đường dẫn BlueStacks: {exc}"})
+
+    def load_settings(self):
+        """Return the saved per-instance configurations for the browser UI."""
+        try:
+            document = self._read_settings()
+        except OSError as exc:  # pragma: no cover - defensive
+            return {"ok": False, "error": str(exc), "instances": {}, "defaults": {}, "last_key": ""}
+        return {"ok": True, **document, "path": str(self._settings_file())}
+
+    def save_settings(self, settings):
+        """Merge the configurations the UI sends into the settings file."""
+        if not isinstance(settings, Mapping):
+            return {"ok": False, "error": "Thiết lập không hợp lệ."}
+        with self.lock:
+            document = self._read_settings()
+            instances = settings.get("instances")
+            if isinstance(instances, Mapping):
+                document["instances"] = {str(key): clean_config(value)
+                                        for key, value in instances.items()
+                                        if isinstance(value, Mapping)}
+            if "defaults" in settings:
+                document["defaults"] = clean_config(settings.get("defaults"))
+            if "last_key" in settings:
+                document["last_key"] = str(settings.get("last_key") or "")
+            if "player_path" in settings:
+                document["player_path"] = str(settings.get("player_path") or "")
+                self.player_path = Path(document["player_path"]) if document["player_path"] else None
+            try:
+                path = self._write_settings(document)
+            except OSError as exc:
+                return {"ok": False, "error": f"Không lưu được thiết lập: {exc}"}
+        return {"ok": True, **document, "path": str(path)}
 
     # Kept as a headless-testable discovery adapter; the web API uses scan_instances.
     def _discover_worker(self):
@@ -146,6 +301,11 @@ class AutoGCGui:
             if not boss_slots:
                 raise ValueError("Đã bật ưu tiên Boss nhưng chưa chọn ô skill nào.")
             command += ["--boss-cast-slots", ",".join(boss_slots)]
+        # Slot 9 (Hero slot 12) only waits for the Boss when the user asks for it
+        # or picks it in the Boss grid; otherwise it casts like every other skill.
+        boss_only_slot9 = getattr(self, "boss_only_slot9", None)
+        if boss_only_slot9 is not None:
+            command.append("--boss-only-slot9" if boss_only_slot9.get() else "--no-boss-only-slot9")
         if self.adb_path:
             command += ["--adb", str(self.adb_path)]
         if self.conf_path:
@@ -188,6 +348,7 @@ class AutoGCGui:
                                                   file_types=("Executable (*.exe)", "All files (*.*)"))
             if selection:
                 self.player_path = Path(selection[0])
+                self._remember_player_path(self.player_path)
                 return {"ok": True, "path": str(self.player_path)}
             return {"ok": False, "cancelled": True}
         except Exception as exc:
@@ -246,6 +407,7 @@ class AutoGCGui:
                     skip_close_cast=_Value(str(config.get("skip_close_cast", ""))),
                     cast_mode=_Value(str(config.get("cast_mode", "auto"))),
                     boss_cast_enabled=_Value(bool(config.get("boss_cast_enabled", False))),
+                    boss_only_slot9=_Value(_as_flag(config.get("boss_only_slot9", False))),
                     boss_cast_vars={token: _Value(bool((config.get("boss_cast", {}) or {}).get(token, False)))
                                     for token, _label in CAST_GUI_SLOTS},
                     cast_slot_vars={token: (_Value(bool((config.get("cast", {}) or {}).get(token, {}).get("enabled", False))),
@@ -254,6 +416,9 @@ class AutoGCGui:
                     adb_path=self.adb_path, conf_path=self.conf_path,
                     _selected_key=lambda: key)
                 command = AutoGCGui._build_autoplay_command(context, key)
+                # Save the settings the user just ran with, so the next launch
+                # starts from exactly these values.
+                self._remember_config(key, config)
                 env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
                 process = subprocess.Popen(command, cwd=str(ROOT), stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
