@@ -1,9 +1,23 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
-  const state = { instances: [], running: new Set(), api: null, refreshBusy: false, configs: new Map(), currentConfigKey: '' };
+  const state = { instances: [], running: new Set(), api: null, refreshBusy: false, configs: new Map(), savedDefaults: null, lastKey: '', currentConfigKey: '', saveTimer: null };
   const castSlots = [['archer1','Archer 1'],['archer2','Archer 2'],...Array.from({length:9},(_,i)=>[`skill${i+1}`,`Skill ${i+1}`])];
-  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',smith_hp_threshold:'50',skip_close_cast:'',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false]))});
+  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',smith_hp_threshold:'50',skip_close_cast:'',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false])),boss_only_slot9:false});
   const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // Saved settings are merged over the built-in defaults, so a settings file
+  // written by an older build still opens with sensible values.
+  const mergeConfig = (base, override) => {
+    if (!override) return base;
+    const cast = {};
+    for (const [id] of castSlots) cast[id] = { ...(base.cast || {})[id], ...((override.cast || {})[id] || {}) };
+    return { ...base, ...override, cast, boss_cast: { ...base.boss_cast, ...(override.boss_cast || {}) } };
+  };
+  const configFor = (key) => mergeConfig(mergeConfig(defaultConfig(), state.savedDefaults), key ? state.configs.get(key) : null);
+  const setSaveState = (text, kind='') => {
+    const node = $('#save-state'); if (!node) return;
+    node.textContent = text; node.classList.remove('saving','error');
+    if (kind) node.classList.add(kind);
+  };
 
   function makeCastGrid() {
     $('#cast-grid').innerHTML = castSlots.map(([id,label]) => `<label class="cast-slot"><input type="checkbox" data-cast="${id}"><span>${label}</span><input type="text" data-limit="${id}" value="∞" aria-label="Số lần ${label}" disabled></label>`).join('');
@@ -40,6 +54,7 @@
       skip_close_cast: $('#skip-close-cast').value,
       cast_mode: $('#custom-cast').checked ? 'custom' : 'auto', cast,
       boss_cast_enabled: $('#boss-cast-enabled').checked,
+      boss_only_slot9: $('#boss-only-slot9').checked,
       boss_cast: bossCast
     };
   }
@@ -48,10 +63,46 @@
     if (state.currentConfigKey) state.configs.set(state.currentConfigKey, readConfig());
   }
 
+  // Settings are written to disk (debounced) so the next launch opens with the
+  // same values, and the last configuration becomes the default for new instances.
+  function schedulePersist(delay = 500) {
+    if (!state.api) return;
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(() => persistSettings(), delay);
+  }
+
+  async function persistSettings(defaultsOverride) {
+    if (!state.api) return;
+    saveCurrentConfig();
+    const defaults = defaultsOverride || (state.currentConfigKey ? readConfig() : (state.savedDefaults || readConfig()));
+    const payload = { defaults, instances: Object.fromEntries(state.configs), last_key: state.currentConfigKey };
+    setSaveState('Đang lưu thiết lập...', 'saving');
+    try {
+      const result = await state.api.save_settings(payload);
+      if (!result || !result.ok) throw new Error((result && result.error) || 'Không lưu được thiết lập');
+      state.savedDefaults = defaults;
+      setSaveState(`Đã lưu thiết lập · ${new Date().toLocaleTimeString('vi-VN')} · dùng làm mặc định lần sau`);
+    } catch (error) {
+      setSaveState(`Chưa lưu được thiết lập: ${error.message}`, 'error');
+    }
+  }
+
+  async function loadSavedSettings() {
+    if (!state.api) return false;
+    try {
+      const saved = await state.api.load_settings();
+      if (!saved || !saved.ok) return false;
+      state.savedDefaults = saved.defaults && Object.keys(saved.defaults).length ? saved.defaults : null;
+      state.configs = new Map(Object.entries(saved.instances || {}));
+      state.lastKey = saved.last_key || '';
+      return Boolean(state.savedDefaults || state.configs.size);
+    } catch (_) { return false; }
+  }
+
   function loadConfigFor(key, savePrevious=true) {
     if (savePrevious) saveCurrentConfig();
     state.currentConfigKey = key || '';
-    const config = state.configs.get(state.currentConfigKey) || defaultConfig();
+    const config = configFor(state.currentConfigKey);
     $('#mode').value = config.mode;
     $('#seconds').value = config.seconds;
     $('#tap').checked = !!config.tap;
@@ -65,6 +116,7 @@
     $('#skip-close-cast').value = config.skip_close_cast ?? '';
     $('#custom-cast').checked = config.cast_mode === 'custom';
     $('#boss-cast-enabled').checked = !!config.boss_cast_enabled;
+    $('#boss-only-slot9').checked = !!config.boss_only_slot9;
     for (const [id] of castSlots) {
       const slot = (config.cast || {})[id] || {enabled:false,count:'∞'};
       const checkbox = document.querySelector(`[data-cast="${id}"]`);
@@ -124,9 +176,10 @@
       if (!result.ok) throw new Error(result.error || 'Không quét được instance');
       saveCurrentConfig();
       state.instances = result.instances || [];
-      state.instances.forEach(instance => { if (!state.configs.has(instance.key)) state.configs.set(instance.key, defaultConfig()); });
+      state.instances.forEach(instance => { if (!state.configs.has(instance.key)) state.configs.set(instance.key, configFor(instance.key)); });
       if (!state.instances.some(instance => instance.key === state.currentConfigKey)) {
-        state.currentConfigKey = state.instances[0]?.key || '';
+        state.currentConfigKey = state.instances.some(instance => instance.key === state.lastKey)
+          ? state.lastKey : (state.instances[0]?.key || '');
       }
       if (result.player_path) $('#player-path').textContent = result.player_path;
       renderInstances();
@@ -140,7 +193,7 @@
   async function runInstance(key) {
     if (!key) { toast('Chọn một instance trước.'); return; }
     saveCurrentConfig();
-    const config = state.configs.get(key) || defaultConfig();
+    const config = configFor(key);
     if (config.tap && !window.confirm(`AutoGC sẽ điều khiển game bằng thao tác chạm thật trên ${key}. Tiếp tục?`)) return;
     if (config.seconds !== '' && (!Number.isFinite(Number(config.seconds)) || Number(config.seconds) < 0)) { toast('Thời gian phải là số từ 0 trở lên.'); return; }
     if (!Number.isInteger(Number(config.upgrade_gems)) || Number(config.upgrade_gems) < 1) { toast('Ngưỡng kim cương phải từ 1 trở lên.'); return; }
@@ -148,6 +201,7 @@
       const result = await state.api.start_instance(key, config);
       if (!result.ok) throw new Error(result.error || 'Không khởi chạy được AutoGC');
       state.running.add(key); renderInstances(); toast(`AutoGC đã chạy trên ${key}`);
+      await persistSettings(config);
     } catch (error) { toast(error.message); addLog(`[${key}] LỖI: ${error.message}`, 'error'); }
   }
 
@@ -177,6 +231,13 @@
     for (let i=1;i<=12;i++) $('#hero-slot').insertAdjacentHTML('beforeend', `<option value="${i}" ${i===3?'selected':''}>${i}</option>`);
     if (!window.pywebview || !window.pywebview.api) { toast('Không tìm thấy pywebview API.'); return; }
     state.api = window.pywebview.api;
+    const restored = await loadSavedSettings();
+    if (restored) { setSaveState('Đã khôi phục thiết lập đã lưu · áp dụng làm mặc định'); toast('Đã khôi phục thiết lập đã lưu.'); }
+    // Every change is written back to disk shortly after, so nothing is lost
+    // when the window closes without pressing a Save button.
+    document.addEventListener('change', () => schedulePersist());
+    document.addEventListener('input', () => schedulePersist(800));
+    window.addEventListener('beforeunload', () => { clearTimeout(state.saveTimer); persistSettings(); });
     $('#refresh').addEventListener('click', refreshInstances);
     $('#config-instance').addEventListener('change', event => loadConfigFor(event.target.value));
     $('#open-player').addEventListener('click', async () => { const result = await state.api.choose_player(); if(result.ok) $('#player-path').textContent = result.path; else if(result.error) toast(result.error); });

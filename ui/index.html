@@ -49,9 +49,13 @@
           </div>
           <div class="cast-panel boss-panel">
             <div class="cast-header"><span>Ưu tiên cast khi gặp Boss</span><label class="mini-switch"><input id="boss-cast-enabled" type="checkbox"><i></i></label></div>
-            <p class="hint">Skill đã chọn chỉ cast khi thanh Boss xuất hiện và được ưu tiên trước skill thường. Nếu chọn nhiều ô, ưu tiên theo thứ tự danh sách.</p>
+            <p class="hint">Skill đã chọn chỉ cast khi thanh Boss xuất hiện và được ưu tiên trước skill thường. Nếu chọn nhiều ô, ưu tiên theo thứ tự danh sách. Ô không chọn — kể cả Skill 9 — vẫn cast bình thường.</p>
             <div id="boss-cast-grid" class="cast-grid"></div>
+            <div class="switch-list boss-hold-row">
+              <label class="switch-row"><span><b>Giữ Skill 9 (ô 12) chỉ để dành cho Boss</b><small>Tắt: ô 9 cast như mọi skill khác · Bật: chỉ cast khi thanh Boss xuất hiện</small></span><input id="boss-only-slot9" type="checkbox"><i></i></label>
+            </div>
           </div>
+          <p id="save-state" class="hint save-state">Thiết lập được lưu tự động thành mặc định cho lần mở sau.</p>
         </section>
       </aside>
       <section class="workspace">

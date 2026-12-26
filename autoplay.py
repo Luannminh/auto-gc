@@ -115,7 +115,11 @@ SKILLS = ARCHER_SKILLS + HERO_SKILLS
 # Home-grid Hero slots 1..3 sit on the castle roof (only Smith auto-casts there);
 # HERO_SKILLS "skill 1".."skill 9" cover the in-castle slots 4..12. Slot 12
 # (bottom-right, "skill 9") holds its skill until a Boss health bar is visible,
-# in every auto mode (wave, replay, skip/skip10/skip20/skip30).
+# in every auto mode (wave, replay, skip/skip10/skip20/skip30) as long as the
+# Boss hold is active. The hold is opt-out: an explicit Boss reservation list
+# (--boss-cast-slots / the GUI Boss grid) replaces it, so slot 12 casts like
+# any other skill when the user did not pick it for the Boss, and
+# --no-boss-only-slot9 turns the implicit hold off completely.
 BOSS_ONLY_HERO_SLOT = 12
 BOSS_ONLY_SKILL_INDEX = len(ARCHER_SKILLS) + (BOSS_ONLY_HERO_SLOT - 4)
 # Hero slot 4 (top-left inside the castle, "skill 1") can cast once the battle
@@ -865,6 +869,7 @@ class Player:
         cast_mode="auto",
         cast_plan=None,
         boss_cast_slots=None,
+        boss_only_slot9=None,
         skip_close_cast=None,
     ):
         if mode in {"skip", "skip10", "skip20", "skip30"}:
@@ -889,6 +894,15 @@ class Player:
         # in custom mode a mapping {SKILLS index: limit | None}.
         self.cast_plan = parse_cast_plan(cast_plan) if cast_mode == "custom" else None
         self.boss_cast_slots = parse_boss_cast_slots(boss_cast_slots)
+        # Hero slot 12 ("skill 9") is held for the Boss by default in auto mode.
+        # An explicit Boss reservation list is the complete answer to "which
+        # slots wait for the Boss", so a slot left out of it — slot 12 included
+        # — casts like every other skill. boss_only_slot9 overrides that guess
+        # in both directions (True keeps the legacy hold, False releases it).
+        if boss_only_slot9 is None:
+            self.boss_only_slot9 = not self.boss_cast_slots
+        else:
+            self.boss_only_slot9 = bool(boss_only_slot9)
         if cast_mode == "custom" and not self.cast_plan:
             raise ValueError("custom cast mode requires at least one enabled cast slot")
         self.cast_counts = {}
@@ -1342,7 +1356,9 @@ class Player:
         # Outside the early window, Smith and Archers remain higher-priority;
         # Hero skills are scanned from slot 1 through 9 on every decision.
         # In auto cast mode, Hero slot 12 ("skill 9") waits for a visible Boss
-        # without latching, so it fires as soon as the Boss shows.
+        # without latching, so it fires as soon as the Boss shows — unless the
+        # user reserved other slots for the Boss (then only those are held) or
+        # turned the implicit hold off, in which case slot 12 casts normally.
         # During the early battle-entry window (0.25s..0.45s), only Hero slot 4
         # ("skill 1") is eligible. In custom mode it must also be selected and
         # below its per-battle limit; all other skills still wait for 0.45s.
@@ -1355,7 +1371,7 @@ class Player:
             if self.cast_mode == "custom":
                 if not self._cast_slot_allowed(index):
                     continue
-            elif index == BOSS_ONLY_SKILL_INDEX and not boss:
+            elif index == BOSS_ONLY_SKILL_INDEX and not boss and self.boss_only_slot9:
                 continue
             if index in ready and index not in self.skills_used:
                 self.skills_used[index] = 0
@@ -1458,12 +1474,22 @@ def play(args, target, report, journal):
         cast_mode=cast_mode,
         cast_plan=getattr(args, "cast_plan", None) if cast_mode == "custom" else None,
         boss_cast_slots=getattr(args, "boss_cast_slots", None),
+        boss_only_slot9=getattr(args, "boss_only_slot9", None),
         skip_close_cast=(CAST_SLOT_ALIASES[args.skip_close_cast]
                          if getattr(args, "skip_close_cast", None) else None),
     )
     cast_label = "auto" if cast_mode == "auto" else f"custom({format_cast_plan(player.cast_plan)})"
+    # Show which slots are actually held for the Boss so a misconfigured run is
+    # visible in the log (e.g. slot 9 casts normally, or waits for the Boss).
+    hold_slot9 = cast_mode == "auto" and player.boss_only_slot9
+    if player.boss_cast_slots:
+        cast_label += " boss=" + ",".join(CAST_SLOT_TOKENS[index] for index in player.boss_cast_slots)
+        if hold_slot9 and BOSS_ONLY_SKILL_INDEX not in player.boss_cast_slots:
+            cast_label += "+skill9"
+    elif hold_slot9:
+        cast_label += " boss=skill9"
     vision = Vision(True, skip_tier=skip_tier if is_wave_mode else 0,
-                    smith_hp_threshold=args.smith_hp_threshold)
+                    smith_hp_threshold=getattr(args, "smith_hp_threshold", 50))
     prefix = "TAP" if args.tap else "PREVIEW"
     if args.video:
         frames = replay_frames(args.video)
@@ -1670,7 +1696,13 @@ def main():
                              "valid slots: archer1, archer2, skill1..skill9")
     parser.add_argument("--boss-cast-slots", metavar="SLOTS",
                         help="ordered skill slots reserved for Boss fights, e.g. 'skill1,skill2'; "
-                             "these skills are held until Boss appears and have first cast priority")
+                             "these skills are held until Boss appears and have first cast priority. "
+                             "When given, only these slots are held: skill9 (Hero slot 12) casts "
+                             "normally unless it is listed here")
+    parser.add_argument("--boss-only-slot9", action=argparse.BooleanOptionalAction, default=None,
+                        help="hold skill9 (Hero slot 12) until a Boss health bar appears in auto cast "
+                             "mode (default: on, unless --boss-cast-slots is given). "
+                             "Use --no-boss-only-slot9 to let it cast like any other skill")
     parser.add_argument("--upgrade-hero", nargs="?", const=GEM_THRESHOLD, type=int, metavar="GEMS",
                         help="upgrade the selected Hero when white gems >= GEMS (default: 50)")
     parser.add_argument("--hero-slot", type=int, choices=range(1, 13), metavar="{1..12}",
