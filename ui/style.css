@@ -14,3 +14,4 @@ select,input:not([type=checkbox]){width:100%;height:39px;padding:0 14px;border-r
 .save-state.saving:before{background:#f2b544;box-shadow:0 0 0 3px rgba(242,181,68,.18)}
 .save-state.error{color:#c0524b}
 .save-state.error:before{background:#e0645c}
+.dragon-panel{margin-top:13px}.dragon-panel>.field-label:first-child{margin-top:0}

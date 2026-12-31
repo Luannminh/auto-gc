@@ -7,7 +7,7 @@ $Python = Join-Path $PWD '.venv-build\Scripts\python.exe'
 & $Python -m pip install -r requirements.txt 'pyinstaller==6.17.0'
 if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
 # Both executables share the same support directory in the portable ZIP.
-& $Python -m PyInstaller --noconfirm --clean --onedir --console --name AutoGC-worker --add-data 'play_templates.npz;.' --add-data 'tower_templates.npz;.' autoplay.py
+& $Python -m PyInstaller --noconfirm --clean --onedir --console --name AutoGC-worker --add-data 'play_templates.npz;.' --add-data 'tower_templates.npz;.' --add-data 'dragon_templates.npz;.' autoplay.py
 if ($LASTEXITCODE -ne 0) { throw 'Worker build failed.' }
 & $Python -m PyInstaller --noconfirm --clean --onedir --windowed --name AutoGC --add-data 'ui;ui' --collect-all webview --hidden-import webview.platforms.edgechromium gui.py
 if ($LASTEXITCODE -ne 0) { throw 'GUI build failed.' }

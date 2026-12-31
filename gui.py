@@ -15,14 +15,18 @@ import time
 import emulator
 
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+DRAGON_NAMES = ("green", "black", "red", "sin", "legendary", "bone", "ancient")
+DUNGEON_NAMES = ("beginner", "intermediate", "expert")
 CAST_GUI_SLOTS = (("archer1", "Archer 1"), ("archer2", "Archer 2"), *((f"skill{idx}", f"Skill {idx} · ô {idx + 3}") for idx in range(1, 10)))
 # Settings survive a restart: the GUI restores the configuration of every
 # instance it has seen and uses the last one as the default for new instances.
 SETTINGS_FILENAME = ".autogc-settings.json"
 SETTINGS_VERSION = 1
 CONFIG_TEXT_KEYS = ("mode", "seconds", "upgrade", "upgrade_gems", "hero_slot",
-                    "smith_hp_threshold", "skip_close_cast", "cast_mode")
-CONFIG_FLAG_KEYS = ("tap", "captcha", "ads", "humanize", "boss_cast_enabled", "boss_only_slot9")
+                    "smith_hp_threshold", "skip_close_cast", "cast_mode",
+                    "dragon", "dungeon", "salvage_every", "salvage_count")
+CONFIG_FLAG_KEYS = ("tap", "captcha", "ads", "humanize", "boss_cast_enabled", "boss_only_slot9",
+                    "salvage_purple")
 
 
 def _as_flag(value):
@@ -247,6 +251,23 @@ class AutoGCGui:
                     executable = str(console_python)
             command = [executable, "-u", str(ROOT / "autoplay.py")]
         command += ["--instance", key, "--mode", self.mode.get(), "--seconds", str(seconds)]
+        if self.mode.get() == "dragon":
+            if self.dragon.get() not in DRAGON_NAMES:
+                raise ValueError("Loại rồng không hợp lệ.")
+            try:
+                salvage_every, salvage_count = int(self.salvage_every.get()), int(self.salvage_count.get())
+            except ValueError:
+                raise ValueError("Số lượt giữa mỗi lần rã và số đồ rã phải là số nguyên.") from None
+            if salvage_every < 0 or salvage_count < 1:
+                raise ValueError("Số lượt giữa mỗi lần rã phải >= 0 và số đồ rã phải >= 1.")
+            command += ["--dragon", self.dragon.get(), "--salvage-every", str(salvage_every),
+                        "--salvage-count", str(salvage_count)]
+            if self.salvage_purple.get():
+                command.append("--salvage-purple")
+        elif self.mode.get() == "dungeon":
+            if self.dungeon.get() not in DUNGEON_NAMES:
+                raise ValueError("Loại dungeon không hợp lệ.")
+            command += ["--dungeon", self.dungeon.get()]
         if self.tap_enabled.get():
             command.append("--tap")
         command.append("--auto-captcha" if self.captcha_enabled.get() else "--no-auto-captcha")
@@ -397,6 +418,11 @@ class AutoGCGui:
                     seconds=_Value(str(config.get("seconds", "0"))),
                     upgrade_gems=_Value(str(config.get("upgrade_gems", "50"))),
                     mode=_Value(str(config.get("mode", "wave"))),
+                    dragon=_Value(str(config.get("dragon", "legendary"))),
+                    dungeon=_Value(str(config.get("dungeon", "beginner"))),
+                    salvage_every=_Value(str(config.get("salvage_every", "10"))),
+                    salvage_count=_Value(str(config.get("salvage_count", "10"))),
+                    salvage_purple=_Value(_as_flag(config.get("salvage_purple", False))),
                     tap_enabled=_Value(bool(config.get("tap", False))),
                     captcha_enabled=_Value(bool(config.get("captcha", True))),
                     ads_enabled=_Value(bool(config.get("ads", True))),

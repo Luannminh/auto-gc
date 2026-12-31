@@ -2,7 +2,7 @@
   const $ = (selector) => document.querySelector(selector);
   const state = { instances: [], running: new Set(), api: null, refreshBusy: false, configs: new Map(), savedDefaults: null, lastKey: '', currentConfigKey: '', saveTimer: null };
   const castSlots = [['archer1','Archer 1'],['archer2','Archer 2'],...Array.from({length:9},(_,i)=>[`skill${i+1}`,`Skill ${i+1}`])];
-  const defaultConfig = () => ({mode:'wave',seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',smith_hp_threshold:'50',skip_close_cast:'',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false])),boss_only_slot9:false});
+  const defaultConfig = () => ({mode:'wave',dragon:'legendary',dungeon:'beginner',salvage_every:'10',salvage_count:'10',salvage_purple:false,seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',smith_hp_threshold:'50',skip_close_cast:'',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false])),boss_only_slot9:false});
   const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // Saved settings are merged over the built-in defaults, so a settings file
   // written by an older build still opens with sensible values.
@@ -38,6 +38,8 @@
     });
   }
 
+  const syncDragonPanel = () => { for (const mode of ['dragon', 'dungeon']) $(`#${mode}-panel`).hidden = $('#mode').value !== mode; };
+
   function readConfig() {
     const cast = {};
     const bossCast = {};
@@ -47,7 +49,8 @@
       bossCast[id] = document.querySelector(`[data-boss="${id}"]`).checked;
     }
     return {
-      mode: $('#mode').value, seconds: $('#seconds').value, tap: $('#tap').checked,
+      mode: $('#mode').value, dragon: $('#dragon').value, dungeon: $('#dungeon').value, salvage_every: $('#salvage-every').value,
+      salvage_count: $('#salvage-count').value, salvage_purple: $('#salvage-purple').checked, seconds: $('#seconds').value, tap: $('#tap').checked,
       captcha: $('#captcha').checked, ads: $('#ads').checked, humanize: $('#humanize').checked,
       upgrade: $('#upgrade').value, upgrade_gems: $('#gems').value, hero_slot: $('#hero-slot').value,
       smith_hp_threshold: $('#smith-hp-threshold').value,
@@ -104,6 +107,12 @@
     state.currentConfigKey = key || '';
     const config = configFor(state.currentConfigKey);
     $('#mode').value = config.mode;
+    $('#dragon').value = config.dragon;
+    $('#dungeon').value = config.dungeon;
+    $('#salvage-every').value = config.salvage_every;
+    $('#salvage-count').value = config.salvage_count;
+    $('#salvage-purple').checked = !!config.salvage_purple;
+    syncDragonPanel();
     $('#seconds').value = config.seconds;
     $('#tap').checked = !!config.tap;
     $('#captcha').checked = !!config.captcha;
@@ -238,6 +247,7 @@
     document.addEventListener('change', () => schedulePersist());
     document.addEventListener('input', () => schedulePersist(800));
     window.addEventListener('beforeunload', () => { clearTimeout(state.saveTimer); persistSettings(); });
+    $('#mode').addEventListener('change', syncDragonPanel);
     $('#refresh').addEventListener('click', refreshInstances);
     $('#config-instance').addEventListener('change', event => loadConfigFor(event.target.value));
     $('#open-player').addEventListener('click', async () => { const result = await state.api.choose_player(); if(result.ok) $('#player-path').textContent = result.path; else if(result.error) toast(result.error); });

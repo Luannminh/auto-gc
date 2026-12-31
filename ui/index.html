@@ -29,7 +29,19 @@
           <label class="field-label" for="config-instance">Cấu hình riêng cho instance</label>
           <select id="config-instance"><option value="">Chọn instance...</option></select>
           <label class="field-label" for="mode">Chế độ chơi</label>
-          <select id="mode"><option value="wave">Wave</option><option value="replay">Replay</option><option value="skip">Skip</option><option value="skip10">Skip 10</option><option value="skip20">Skip 20</option><option value="skip30">Skip 30</option></select>
+          <select id="mode"><option value="wave">Wave</option><option value="replay">Replay</option><option value="skip">Skip</option><option value="skip10">Skip 10</option><option value="skip20">Skip 20</option><option value="skip30">Skip 30</option><option value="dragon">Đánh rồng</option><option value="dungeon">Đánh dungeon</option></select>
+          <div id="dragon-panel" class="cast-panel dragon-panel" hidden>
+            <label class="field-label" for="dragon">Con rồng</label>
+            <select id="dragon"><option value="green">Green Dragon</option><option value="black">Black Dragon</option><option value="red">Red Dragon</option><option value="sin">Sin</option><option value="legendary" selected>Legendary Dragon</option><option value="bone">Bone Dragon</option><option value="ancient">Ancient Dragon</option></select>
+            <div class="two-fields"><div><label class="field-label" for="salvage-every">Rã đồ sau mỗi (lượt)</label><input id="salvage-every" type="number" min="0" step="1" value="10"></div><div><label class="field-label" for="salvage-count">Số đồ rã mỗi lần</label><input id="salvage-count" type="number" min="1" step="1" value="10"></div></div>
+            <div class="switch-list"><label class="switch-row"><span><b>Rã cả đồ tím (S)</b><small>Sau khi hết đồ bậc A</small></span><input id="salvage-purple" type="checkbox"><i></i></label></div>
+            <p class="hint">Rã đồ bậc A chưa mặc, kể cả món đã có từ trước, và không khôi phục được. Đặt 0 lượt để không rã. Rồng được tính là Boss.</p>
+          </div>
+          <div id="dungeon-panel" class="cast-panel dragon-panel" hidden>
+            <label class="field-label" for="dungeon">Loại dungeon</label>
+            <select id="dungeon"><option value="beginner" selected>Beginner Dungeon</option><option value="intermediate">Intermediate Dungeon</option><option value="expert">Expert Dungeon</option></select>
+            <p class="hint">Mỗi lượt tốn bản đồ trong game. Không rã đồ vì dungeon rớt rune. Skill dành cho Boss được giữ đến khi trùm xuất hiện.</p>
+          </div>
           <label class="field-label" for="seconds">Thời gian chạy <small>(giây · 0 = không giới hạn)</small></label><input id="seconds" type="number" min="0" step="1" value="0">
           <label class="field-label" for="upgrade">Tự động nâng cấp</label><select id="upgrade"><option>Không nâng cấp</option><option>Hero</option><option>Tháp</option></select>
           <div class="two-fields"><div><label class="field-label" for="gems">Ngưỡng kim cương</label><input id="gems" type="number" min="1" value="50"></div><div><label class="field-label" for="hero-slot">Ô Hero</label><select id="hero-slot"></select></div></div>
