@@ -9,7 +9,7 @@ Tool Python đọc màn hình Grow Castle để đánh wave tiếp theo, Skip 30
 - **BlueStacks 5** cho chế độ chạy trực tiếp:
   - Trong **Settings → Display**: chọn **Landscape**, độ phân giải **1280 × 720 (16:9)** và **240 DPI** cho từng instance để khớp với ảnh mẫu trong `video2.mp4`.
   - Trong **Settings → Advanced**: bật **Android Debug Bridge (ADB)** cho mọi instance cần chạy auto.
-- **NumPy** và **Pillow** được liệt kê trong [requirements.txt](requirements.txt). Giữ [play_templates.npz](play_templates.npz) và [tower_templates.npz](tower_templates.npz) cùng thư mục với mã nguồn.
+- **NumPy** và **Pillow** được liệt kê trong [requirements.txt](requirements.txt). Giữ [play_templates.npz](play_templates.npz), [tower_templates.npz](tower_templates.npz) và [dragon_templates.npz](dragon_templates.npz) cùng thư mục với mã nguồn.
 
 Mở PowerShell và chạy các lệnh sau (thay `D:\AutoGC` bằng thư mục dự án của bạn):
 
@@ -271,6 +271,30 @@ Viết các mục cách nhau bởi dấu phẩy `,`; sau tên ô là `=số_lư�
 .\.venv\Scripts\python.exe bluestacks_captcha.py --instance Pie64 --tap
 ```
 
+### Đánh rồng (Dungeon)
+
+Chọn **Đánh rồng** trong ô **Chế độ chơi** của giao diện, hoặc chạy:
+
+```powershell
+.\.venv\Scripts\python.exe autoplay.py --mode dragon --dragon legendary --salvage-every 10 --salvage-count 10 --tap
+```
+
+- Từ màn hình chính, tool mở Dungeon, chọn đúng con rồng, đánh, bấm **GET** nhận đồ rồi lặp lại. Rồng hỗ trợ: `green`, `black`, `red`, `sin`, `legendary`, `bone`, `ancient`.
+- Sau mỗi `--salvage-every` lượt (thắng hay thua đều tính, `0` = không rã), tool mở túi và rã tối đa `--salvage-count` trang bị bậc **A** chưa mặc, **kể cả đồ đã có từ trước**. Thao tác này **không khôi phục được**. Thêm `--salvage-purple` để rã tiếp đồ tím **S** sau khi hết đồ A.
+- Rồng luôn tính là Boss, nên các skill trong `--boss-cast-slots` và Skill 9 được cast ngay từ đầu trận. CAPTCHA, quảng cáo, cast tùy chỉnh và nâng Hero/Tháp vẫn hoạt động như các chế độ khác; nâng cấp chạy ở màn hình chính giữa hai lượt.
+
+### Đánh dungeon
+
+Chọn **Đánh dungeon** trong ô **Chế độ chơi**, hoặc chạy:
+
+```powershell
+.\.venv\Scripts\python.exe autoplay.py --mode dungeon --dungeon intermediate --tap
+```
+
+- Dungeon hỗ trợ: `beginner`, `intermediate`, `expert`. Mỗi lượt **tốn bản đồ** trong game.
+- Tool đánh lặp lại, có bảng đồ thì bấm **GET**, không rớt đồ thì đánh tiếp. Dungeon rớt rune nên tool **không bao giờ rã đồ** ở chế độ này.
+- Skill trong `--boss-cast-slots` (hoặc Skill 9 khi đang giữ cho Boss) chờ đến khi trùm dungeon xuất hiện.
+
 ## 6. Chạy trên LDPlayer 9
 
 Nếu vẫn muốn chạy trên LDPlayer 9, thêm `--emulator ldplayer` hoặc truyền đường dẫn `--ldconsole` như trước:
@@ -286,7 +310,11 @@ Nếu vẫn muốn chạy trên LDPlayer 9, thêm `--emulator ldplayer` hoặc t
 | Nhóm | Cờ | Mặc định | Tác dụng ngắn gọn |
 | --- | --- | --- | --- |
 | **Chế độ chạy** | `--tap` | Tắt (`PREVIEW`) | Gửi thao tác bấm thật vào giả lập. |
-| | `--mode {wave,replay,skip,skip10,skip20,skip30}` | `wave` | Chọn chế độ: đi `wave` mới, đánh lại `replay` 100%, hoặc đi wave kèm `skip` (`30` / `10` / `20`). |
+| | `--mode {wave,replay,skip,skip10,skip20,skip30,dragon,dungeon}` | `wave` | Chọn chế độ: đi `wave` mới, đánh lại `replay` 100%, hoặc đi wave kèm `skip` (`30` / `10` / `20`), đánh rồng `dragon`, hoặc đánh dungeon `dungeon`. |
+| | `--dragon TÊN` | `legendary` | Con rồng cho `--mode dragon`: `green`, `black`, `red`, `sin`, `legendary`, `bone`, `ancient`. |
+| | `--dungeon TÊN` | `beginner` | Dungeon cho `--mode dungeon`: `beginner`, `intermediate`, `expert`. |
+| | `--salvage-every LƯỢT` / `--salvage-count SỐ` | `10` / `10` | Rã đồ bậc A sau mỗi số lượt rồng (`0` = không rã) và số món rã mỗi lần. |
+| | `--salvage-purple` | tắt | Rã thêm đồ tím S sau khi hết đồ A. |
 | | `--skip [{10,20,30}]` | Tắt (`30` nếu bật không số) | Chọn mốc **10**, **20** hoặc **30 WAVES** ở hộp Wave Skip khi kim cương trắng `>=` mốc đã chọn. |
 | | `--seconds N` | `0` (vô hạn) | Giới hạn thời gian chạy `N` giây rồi tự dừng. |
 | | `--video FILE` | — | Chạy thử/xem trước quyết định trên file video `.mp4`. |
