@@ -44,7 +44,7 @@ class CastPlanParsingTests(unittest.TestCase):
         self.assertEqual(parse_cast_plan(format_cast_plan(plan)), plan)
 
     def test_invalid_plans_raise(self):
-        for spec in ("foo=1", "smith=1", "hero3=1", "skill1=1,hero4=2",
+        for spec in ("foo=1", "smith=1", "hero13=1", "skill1=1,hero4=2",
                      "skill1=-1", "skill1=abc", "skill10=1", "archer3=1"):
             with self.subTest(spec=spec):
                 with self.assertRaises(ValueError):
@@ -53,10 +53,51 @@ class CastPlanParsingTests(unittest.TestCase):
     def test_mapping_plan_validation(self):
         self.assertEqual(parse_cast_plan({2: 1, 10: None}), {2: 1, 10: None})
         self.assertEqual(parse_cast_plan({2: 0}), {})
-        for plan in ({11: 1}, {-1: 1}, {"skill1": 1}, {2: -1}, {2: "3"}, {2: True}):
+        for plan in ({14: 1}, {-1: 1}, {"skill1": 1}, {2: -1}, {2: "3"}, {2: True}):
             with self.subTest(plan=plan):
                 with self.assertRaises(ValueError):
                     parse_cast_plan(plan)
+
+
+class RoofSlotTests(unittest.TestCase):
+    def player(self, **kwargs):
+        return Player("wave", lambda *args: None, watch_ads=False, **kwargs)
+
+    def test_tokens(self):
+        self.assertEqual(parse_cast_plan("hero1=2,hero2,hero3=1"), {11: 2, 12: None, 13: 1})
+        self.assertEqual(parse_boss_cast_slots("hero3,hero1"), (13, 11))
+
+    def test_real_battle_frame_reports_only_full_roof_bar(self):
+        path = Path(__file__).parent / "fixtures/dragon/battle.jpg"
+        with Image.open(path) as image:
+            rgb = autoplay.np.asarray(autoplay.viewport(image))
+        full = [autoplay._skill_bar_full(rgb, x, y) for _, x, y, _ in autoplay.ROOF_SKILLS]
+        self.assertEqual(full, [True, False, False])
+
+    def test_roof_slots_cast_only_when_selected(self):
+        self.assertIsNone(self.player().cast(0, (11, 12, 13), smith_ready=True))
+        player = self.player(cast_mode="custom", cast_plan="hero1=1,hero2,hero3")
+        actions = [player.cast(t, (11, 12, 13), smith_ready=True) for t in (0, 1, 2)]
+        self.assertEqual([(a.name, a.point) for a in actions],
+                         [("cast hero 1", (293, 92)), ("cast hero 2", (373, 92)),
+                          ("cast hero 3", (453, 92))])
+        for t in (3, 4):
+            player.cast(t, ())
+        self.assertEqual(player.cast(5, (11, 12), smith_ready=True).name, "cast hero 2")
+
+    def test_boss_selection_works_in_auto_mode(self):
+        player = self.player(boss_cast_slots="hero1")
+        self.assertIsNone(player.cast(0, (11,)))
+        self.assertEqual(player.cast(1, (11,), boss=True).name, "cast hero 1")
+
+    def test_slot_two_and_smith_share_one_latch(self):
+        player = self.player(cast_mode="custom", cast_plan="hero2")
+        self.assertEqual(player.cast(0, (12,), smith_ready=True).name, "cast hero 2")
+        self.assertIsNone(player.cast(1, (12,), smith_ready=True, hp_low=True))
+        player.cancel_cast(12)
+        self.assertEqual(player.cast(2, (12,), smith_ready=True, hp_low=True).name,
+                         "cast Smith (HP < 50%)")
+        self.assertIsNone(player.cast(3, (12,), smith_ready=True))
 
 
 class BossCastPriorityTests(unittest.TestCase):

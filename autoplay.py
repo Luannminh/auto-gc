@@ -112,8 +112,14 @@ HERO_SKILLS = tuple(
         start=1,
     )
 )
-SKILLS = ARCHER_SKILLS + HERO_SKILLS
-# Home-grid Hero slots 1..3 sit on the castle roof (only Smith auto-casts there);
+# Hero slots 1..3 on the castle roof. They come last so every other index is stable.
+ROOF_SKILLS = tuple((f"hero {slot}", x, 51, 92) for slot, x in enumerate((293, 373, 453), start=1))
+SKILLS = ARCHER_SKILLS + HERO_SKILLS + ROOF_SKILLS
+ROOF_SKILL_START = len(ARCHER_SKILLS) + len(HERO_SKILLS)
+# Hero slot 2 is also the emergency Smith slot, so both share one cast latch.
+SMITH_SKILL_INDEX = ROOF_SKILL_START + 1
+# Roof slots cast only when the user selects them (cast plan, Boss list, or
+# after closing Wave Skip); otherwise only the emergency Smith casts there.
 # HERO_SKILLS "skill 1".."skill 9" cover the in-castle slots 4..12. Slot 12
 # (bottom-right, "skill 9") holds its skill until a Boss health bar is visible,
 # in every auto mode (wave, replay, skip/skip10/skip20/skip30) as long as the
@@ -131,13 +137,14 @@ EARLY_CAST_HERO_SLOT = 4
 EARLY_CAST_SKILL_INDEX = len(ARCHER_SKILLS) + (EARLY_CAST_HERO_SLOT - 4)
 EARLY_CAST_BATTLE_DELAY = BATTLE_ENTRY_DELAY - 0.20
 
-# Custom cast mode (--cast-mode custom): the user picks which of the 11
+# Custom cast mode (--cast-mode custom): the user picks which of the 14
 # entries in SKILLS may cast and how many times each may cast per battle.
-# Canonical tokens follow the battle log names (archer1/archer2/skill1..9);
+# Canonical tokens follow the battle log names (archer1/archer2/skill1..9/hero1..3);
 # hero4..hero12 are accepted aliases matching the home-grid Hero slot
-# numbers (skill1 is Hero slot 4, skill9 is Hero slot 12). Smith is not part
-# of the plan: it keeps its emergency behaviour (cast only when HP < 50%).
-CAST_SLOT_TOKENS = ("archer1", "archer2") + tuple(f"skill{idx}" for idx in range(1, 10))
+# numbers (skill1 is Hero slot 4, skill9 is Hero slot 12). The emergency Smith
+# cast (Hero slot 2 at low HP) is independent of the plan and its limits.
+CAST_SLOT_TOKENS = (("archer1", "archer2") + tuple(f"skill{idx}" for idx in range(1, 10))
+                    + tuple(f"hero{slot}" for slot in range(1, 4)))
 CAST_SLOT_ALIASES = {
     **{token: idx for idx, token in enumerate(CAST_SLOT_TOKENS)},
     **{f"a{idx}": idx - 1 for idx in (1, 2)},
@@ -307,6 +314,11 @@ def viewport(image):
     if not width or not height or abs(width / height / (16 / 9) - 1) > 0.03:
         return None
     return image.convert("RGB").resize(VIEWPORT, Image.Resampling.BILINEAR)
+
+
+def _latch_key(index):
+    """Hero slot 2 and the emergency Smith are the same physical skill."""
+    return "smith" if index == SMITH_SKILL_INDEX else index
 
 
 def _skill_bar_full(rgb, x, bar_y):
@@ -814,9 +826,11 @@ class Vision:
                 archers = [index for index, (_, x, bar_y, _) in enumerate(ARCHER_SKILLS)
                            if _skill_bar_full(rgb, x, bar_y)]
                 heroes = [index + len(ARCHER_SKILLS) for index in detect_hero_skills(rgb)]
+                roof = [index + ROOF_SKILL_START for index, (_, x, bar_y, _) in enumerate(ROOF_SKILLS)
+                        if _skill_bar_full(rgb, x, bar_y)]
                 return Screen(
                     "battle",
-                    ready=tuple(archers + heroes),
+                    ready=tuple(archers + heroes + roof),
                     gems=self.white_gems(rgb),
                     mimic=self.find_mimic(rgb),
                     smith_ready=self.smith_skill_ready(rgb),
@@ -926,7 +940,7 @@ class Player:
         self.mode = mode
         self.skip_waves = skip_tier
         if skip_close_cast is not None and (type(skip_close_cast) is not int or not 0 <= skip_close_cast < len(SKILLS)):
-            raise ValueError("skip_close_cast must be a skill index from 0 to 10 or None")
+            raise ValueError(f"skip_close_cast must be a skill index from 0 to {len(SKILLS) - 1} or None")
         self.skip_close_cast = skip_close_cast
         self.skip_close_cast_pending = False
         self.humanize = humanize
@@ -1226,9 +1240,9 @@ class Player:
         if name == "battle":
             if self.skip_close_cast_pending:
                 index = self.skip_close_cast
-                if index is not None and index in screen.ready and index not in self.skills_used:
+                if index is not None and index in screen.ready and _latch_key(index) not in self.skills_used:
                     self.skip_close_cast_pending = False
-                    self.skills_used[index] = 0
+                    self.skills_used[_latch_key(index)] = 0
                     self.last_skill = time
                     self._record_cast(index)
                     label, x, _, y = SKILLS[index]
@@ -1330,6 +1344,7 @@ class Player:
             self.screen, self.screen_target, self.since = "unknown", None, time
 
     def observe_skill_bars(self, ready, *, smith_ready=False):
+        smith_ready = smith_ready or SMITH_SKILL_INDEX in ready
         if "smith" in self.skills_used:
             self.skills_used["smith"] = 0 if smith_ready else self.skills_used["smith"] + 1
             if self.skills_used["smith"] >= 2:
@@ -1356,7 +1371,7 @@ class Player:
 
     def cancel_cast(self, index):
         """Roll back a cast decision that was never actually sent."""
-        self.skills_used.pop(index, None)
+        self.skills_used.pop(_latch_key(index), None)
         count = self.cast_counts.get(index, 0)
         if count <= 1:
             self.cast_counts.pop(index, None)
@@ -1371,8 +1386,8 @@ class Player:
         # outrank every ordinary skill (and Smith) as soon as the Boss appears.
         if boss:
             for index in self.boss_cast_slots:
-                if index in ready and index not in self.skills_used:
-                    self.skills_used[index] = 0
+                if index in ready and _latch_key(index) not in self.skills_used:
+                    self.skills_used[_latch_key(index)] = 0
                     self.last_skill = time
                     self._record_cast(index)
                     label, x, _, y = SKILLS[index]
@@ -1383,7 +1398,8 @@ class Player:
             label, x, _, y = SMITH_SKILL
             return Action(f"cast {label}", (x, y))
         # Outside the early window, Smith and Archers remain higher-priority;
-        # Hero skills are scanned from slot 1 through 9 on every decision.
+        # Hero skills are scanned from "skill 1" through "skill 9", then the
+        # selected roof slots 1..3, on every decision.
         # In auto cast mode, Hero slot 12 ("skill 9") waits for a visible Boss
         # without latching, so it fires as soon as the Boss shows — unless the
         # user reserved other slots for the Boss (then only those are held) or
@@ -1402,8 +1418,10 @@ class Player:
                     continue
             elif index == BOSS_ONLY_SKILL_INDEX and not boss and self.boss_only_slot9:
                 continue
-            if index in ready and index not in self.skills_used:
-                self.skills_used[index] = 0
+            elif index >= ROOF_SKILL_START and index not in self.boss_cast_slots:
+                continue
+            if index in ready and _latch_key(index) not in self.skills_used:
+                self.skills_used[_latch_key(index)] = 0
                 self.last_skill = time
                 self._record_cast(index)
                 return Action(f"cast {label}", (x, y))
@@ -1619,7 +1637,7 @@ def play(args, target, report, journal):
                 report(time, f"{prefix} {action.name}")
             else:
                 tap_logged = action.point
-                hero_cast = action.name.startswith("cast skill ")
+                hero_cast = action.name.startswith(("cast skill ", "cast hero "))
                 cast_action = action.name.startswith("cast ")
                 if args.tap:
                     if cast_action and last_cast_sent_at is not None:
@@ -1630,8 +1648,9 @@ def play(args, target, report, journal):
                                 or is_ad_activity(current_activity) or current_activity != activity):
                             # The decision was never sent: release its latch and cooldown,
                             # and require a fresh stable battle before trying again.
-                            hero_number = int(action.name.removeprefix("cast skill "))
-                            player.cancel_cast(len(ARCHER_SKILLS) + hero_number - 1)
+                            label = action.name.removeprefix("cast ").partition(" (")[0]
+                            player.cancel_cast(next(index for index, skill in enumerate(SKILLS)
+                                                    if skill[0] == label))
                             player.last_skill = previous_last_skill
                             player.invalidate_frame(time)
                             report(time, "Hero cast skipped: game is no longer in the foreground")
@@ -1733,7 +1752,7 @@ def main():
                              "Boss-only slot 12); 'custom' uses --cast-plan")
     parser.add_argument("--cast-plan", metavar="SPEC",
                         help="custom cast plan, e.g. 'archer1=3,skill1=2,hero12=inf': each slot "
-                             "(archer1, archer2, skill1..skill9; hero4..hero12 aliases) casts at "
+                             "(archer1, archer2, hero1..hero3, skill1..skill9; hero4..hero12 aliases) casts at "
                              "most the given number of times per battle ('inf' or a bare token = "
                              "unlimited, 0 = never); slots not listed never cast. "
                              "Requires --cast-mode custom")
@@ -1741,7 +1760,7 @@ def main():
                         metavar="{1..100}", help="cast Smith when Castle HP falls below this percent (default: 50)")
     parser.add_argument("--skip-close-cast", choices=CAST_SLOT_TOKENS, metavar="SLOT",
                         help="cast this ready skill as soon as the Wave Skip dialog is closed; "
-                             "valid slots: archer1, archer2, skill1..skill9")
+                             "valid slots: archer1, archer2, hero1..hero3, skill1..skill9")
     parser.add_argument("--boss-cast-slots", metavar="SLOTS",
                         help="ordered skill slots reserved for Boss fights, e.g. 'skill1,skill2'; "
                              "these skills are held until Boss appears and have first cast priority. "
