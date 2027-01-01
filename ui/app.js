@@ -1,7 +1,7 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
   const state = { instances: [], running: new Set(), api: null, refreshBusy: false, configs: new Map(), savedDefaults: null, lastKey: '', currentConfigKey: '', saveTimer: null };
-  const castSlots = [['archer1','Archer 1'],['archer2','Archer 2'],...Array.from({length:9},(_,i)=>[`skill${i+1}`,`Skill ${i+1}`])];
+  const castSlots = [['archer1','Archer 1'],['archer2','Archer 2'],...[1,2,3].map(i=>[`hero${i}`,`Hero ô ${i}`]),...Array.from({length:9},(_,i)=>[`skill${i+1}`,`Skill ${i+1}`])];
   const defaultConfig = () => ({mode:'wave',dragon:'legendary',dungeon:'beginner',salvage_every:'10',salvage_count:'10',salvage_purple:false,seconds:'0',tap:false,captcha:true,ads:true,humanize:true,upgrade:'Không nâng cấp',upgrade_gems:'50',hero_slot:'3',smith_hp_threshold:'50',skip_close_cast:'',cast_mode:'auto',cast:Object.fromEntries(castSlots.map(([id])=>[id,{enabled:false,count:'∞'}])),boss_cast_enabled:false,boss_cast:Object.fromEntries(castSlots.map(([id])=>[id,false])),boss_only_slot9:false});
   const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // Saved settings are merged over the built-in defaults, so a settings file

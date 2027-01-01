@@ -227,13 +227,15 @@ Nếu các cốc đã dừng nhưng không nhận diện được đáp án đá
 
 ### Chế độ cast skill tùy chỉnh
 
-Dùng `--cast-mode custom --cast-plan 'archer1=3,skill1=2,hero12=inf'` để **chỉ cast các ô được liệt kê**, tối đa 7 lượt Archer 1, 2 lượt Skill 1 và không giới hạn Skill 9 (ô Hero 12) **trong mỗi trận**. Ô không liệt kê sẽ không cast; khi sang trận mới, số lượt được đặt lại. Mỗi ô đã chọn chỉ được cast khi sẵn sàng; các giới hạn không làm thay đổi thời gian chờ `0.45s` (riêng ô Hero 4 được chọn có thể cast từ `0.25s`), khoảng cách cast `0.20s`, ưu tiên Smith → Archer → Hero hoặc cơ chế khóa ô sau khi bấm. CAPTCHA/hộp thoại làm tạm dừng cast nhưng **không đặt lại** lượt của trận đang đánh. Smith vẫn tự cast khi máu lâu đài `< 50%` và **không nằm trong danh sách tùy chỉnh**.
+Dùng `--cast-mode custom --cast-plan 'archer1=3,skill1=2,hero12=inf'` để **chỉ cast các ô được liệt kê**, tối đa 7 lượt Archer 1, 2 lượt Skill 1 và không giới hạn Skill 9 (ô Hero 12) **trong mỗi trận**. Ô không liệt kê sẽ không cast; khi sang trận mới, số lượt được đặt lại. Mỗi ô đã chọn chỉ được cast khi sẵn sàng; các giới hạn không làm thay đổi thời gian chờ `0.45s` (riêng ô Hero 4 được chọn có thể cast từ `0.25s`), khoảng cách cast `0.20s`, ưu tiên Smith → Archer → Hero hoặc cơ chế khóa ô sau khi bấm. CAPTCHA/hộp thoại làm tạm dừng cast nhưng **không đặt lại** lượt của trận đang đánh. Smith vẫn tự cast khi máu lâu đài `< 50%` và **không bị danh sách tùy chỉnh giới hạn**.
+
+Ba ô Hero trên nóc lâu đài (**1, 2, 3**) mặc định không cast thường; chọn `hero1`, `hero2`, `hero3` trong danh sách để bật. Các ô này được xét sau Archer và Skill 1..9. Ô 2 cũng là ô Smith: bật `hero2` thì ô này cast mỗi khi hồi xong, còn không bật thì chỉ cast khi máu dưới ngưỡng. Hero bị động (không có thanh hồi màu xanh) sẽ không được bấm.
 
 ### Ưu tiên skill riêng khi gặp Boss
 
 Dùng **Ưu tiên cast khi gặp Boss** trong cấu hình từng instance để chọn một hoặc nhiều ô skill. Các ô được chọn sẽ bị giữ lại khi chưa thấy thanh máu `BOSS`; khi Boss xuất hiện, skill sẵn sàng đầu tiên theo thứ tự lựa chọn sẽ được cast **trước skill thường và cả Smith khẩn cấp**. Các skill không chọn vẫn giữ hành vi cast bình thường — kể cả **Skill 9 / ô 12**, trước đây luôn bị giữ chờ Boss. Nói cách khác, danh sách này là câu trả lời duy nhất cho câu hỏi "ô nào chờ Boss": ô không nằm trong danh sách thì cast ngay khi hồi xong. Tính năng độc lập với `--cast-mode custom` và được bật tắt riêng theo cấu hình instance trong giao diện.
 
-CLI tương đương: `--boss-cast-slots 'skill2,skill1'` (nhận cả `archer1`, `archer2`, `skill1..skill9` và alias `hero4..hero12`). Ví dụ:
+CLI tương đương: `--boss-cast-slots 'skill2,skill1'` (nhận cả `archer1`, `archer2`, `hero1..hero3`, `skill1..skill9` và alias `hero4..hero12`). Ví dụ:
 
 ```powershell
 .\.venv\Scripts\python.exe autoplay.py --mode wave --boss-cast-slots 'skill2,skill1' --tap
@@ -246,6 +248,7 @@ Khi đã truyền `--boss-cast-slots`, chỉ các ô trong danh sách bị giữ
 | Tên ô trong `--cast-plan` | Vị trí trong trận | Tên tương đương |
 | --- | --- | --- |
 | `archer1`, `archer2` | 2 kỹ năng Archer | `a1`, `a2` |
+| `hero1`, `hero2`, `hero3` | 3 ô Hero trên nóc lâu đài, từ trái qua phải | — |
 | `skill1` → `skill9` | 9 kỹ năng Hero từ trái qua phải, trên xuống dưới (tương ứng ô Hero **4** → **12** ở màn chính) | `hero4` → `hero12` |
 
 Viết các mục cách nhau bởi dấu phẩy `,`; sau tên ô là `=số_lượt` (số nguyên dương), hoặc `=inf` / bỏ phần `=...` để không giới hạn. `=0` vô hiệu hóa ô đó; phải có ít nhất một ô được bật. Ví dụ: `--cast-plan 'skill2=1,hero12=2'`. Không dùng đồng thời tên chính và tên tương đương của cùng một ô. `--hero-slot 1..12` vẫn **chỉ dùng chọn ô nâng cấp**, không phải chọn ô cast. Muốn quay lại cách cast cũ, bỏ cả hai cờ `--cast-mode custom` và `--cast-plan` (hoặc chọn **Tự động** trong GUI).

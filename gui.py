@@ -17,7 +17,7 @@ import emulator
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 DRAGON_NAMES = ("green", "black", "red", "sin", "legendary", "bone", "ancient")
 DUNGEON_NAMES = ("beginner", "intermediate", "expert")
-CAST_GUI_SLOTS = (("archer1", "Archer 1"), ("archer2", "Archer 2"), *((f"skill{idx}", f"Skill {idx} · ô {idx + 3}") for idx in range(1, 10)))
+CAST_GUI_SLOTS = (("archer1", "Archer 1"), ("archer2", "Archer 2"), *((f"hero{idx}", f"Hero · ô {idx}") for idx in range(1, 4)), *((f"skill{idx}", f"Skill {idx} · ô {idx + 3}") for idx in range(1, 10)))
 # Settings survive a restart: the GUI restores the configuration of every
 # instance it has seen and uses the last one as the default for new instances.
 SETTINGS_FILENAME = ".autogc-settings.json"
@@ -289,7 +289,7 @@ class AutoGCGui:
         skip_close_cast_var = getattr(self, "skip_close_cast", None)
         skip_close_cast = skip_close_cast_var.get().strip() if skip_close_cast_var else ""
         if skip_close_cast:
-            if skip_close_cast not in {"archer1", "archer2", *(f"skill{i}" for i in range(1, 10))}:
+            if skip_close_cast not in {token for token, _label in CAST_GUI_SLOTS}:
                 raise ValueError("Ô skill cast sớm sau khi đóng bảng Skip không hợp lệ.")
             command += ["--skip-close-cast", skip_close_cast]
         cast_mode = self.cast_mode.get() if getattr(self, "cast_mode", None) else "auto"
